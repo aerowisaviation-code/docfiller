@@ -93,11 +93,6 @@
     return String(text || "").split(",").map((l) => l.trim()).filter(Boolean);
   }
 
-  function formatDate(iso) {
-    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || "");
-    return m ? `${m[3]}/${m[2]}/${m[1]}` : "";
-  }
-
   function amount(form, key) {
     const n = parseAmount(form[key]);
     return Number.isNaN(n) ? { value: String(form[key] || "").trim(), words: "" }
@@ -119,7 +114,7 @@
     const year = (form.date || "").slice(0, 4) || String(new Date().getFullYear());
 
     return {
-      date: form.dateBlank || !form.date ? `    /    /${year}` : formatDate(form.date),
+      date: form.dateBlank || !form.date ? `    /    /${year}` : dmy(form.date, "/yyyy"),
       sName: t("sName"),
       sTitle: isSon ? "Mr" : "Ms",
       sdo: isSon ? "S/O" : "D/O",
@@ -231,6 +226,8 @@
       dateSlash: dmy(date, "/yyyy"),
       // Old passport declaration (only when an old passport is given)
       ...Object.fromEntries([1, 2, 3].flatMap((i) => [["oldPp" + i, t("oldPp" + i).toUpperCase()],
+        // the line stays when any of its three boxes is filled, so a forgotten number is reported
+        ["oldRow" + i, t("oldPp" + i) || form["oldPpDate" + i] || t("oldPpPlace" + i) ? "1" : ""],
         ["oldPpDate" + i, dmy(form["oldPpDate" + i])], ["oldPpPlace" + i, t("oldPpPlace" + i)]])),
       // Authorisation letter: the Aerowis person at the Consulate and the students they act for
       ...authValues(form, batch),
@@ -276,8 +273,8 @@
 
   const PART_RE = /^word\/(document|header\d+|footer\d+)\.xml$/;
   // sa2/sa3 are legitimately empty for Worcester; siblings may be none.
-  // oldPp2/3 and st2/3Name: their whole line is left out when empty; ackEnclosure only when collecting.
-  const OPTIONAL = new Set(["siblingClause", "sa2", "sa3", "oldPp2", "oldPp3", "st2Name", "st3Name", "ackEnclosure"]);
+  // oldRow2/3 and st2/3Name: their whole line is left out when empty; ackEnclosure only when collecting.
+  const OPTIONAL = new Set(["siblingClause", "sa2", "sa3", "oldRow2", "oldRow3", "st2Name", "st3Name", "ackEnclosure"]);
   // A paragraph starting with {{?key}} is removed when that value is empty (see build_templates.py "cond").
   const COND_P = /<w:p\b[^>]*>(?:(?!<\/w:p>)[\s\S])*?\{\{\?(\w+)\}\}[\s\S]*?<\/w:p>/g;
 

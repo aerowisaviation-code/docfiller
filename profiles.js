@@ -119,7 +119,24 @@
     return result;
   }
 
-  const api = { PREFIX, NOT_SAVED, newId, snapshot, nameOf, mediaOut, mediaIn, validate, load, all, save, remove, merge };
+  // Backup files are read back into the page, so keep only plain letter markup from them.
+  // doc: the page's document (or any DOM with <template>), passed in so this can be tested.
+  function cleanHtml(html, doc) {
+    const tpl = doc.createElement("template");
+    tpl.innerHTML = html;
+    tpl.content.querySelectorAll("script,iframe,object,embed,link,meta,style,base,form,input,textarea,button,animate,set,foreignObject,use,math")
+      .forEach((e) => e.remove());
+    for (const el of tpl.content.querySelectorAll("*")) {
+      for (const a of [...el.attributes]) {
+        const bad = /^on/i.test(a.name) ||
+          (/^(src|href|xlink:href|srcset|action|formaction)$/i.test(a.name) && !/^(docfiller-media:|data:image\/(png|jpe?g|gif);|#)/i.test(a.value.trim()));
+        if (bad) el.removeAttribute(a.name);
+      }
+    }
+    return tpl.innerHTML;
+  }
+
+  const api = { PREFIX, NOT_SAVED, cleanHtml, newId, snapshot, nameOf, mediaOut, mediaIn, validate, load, all, save, remove, merge };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.DocProfiles = api;
 })(typeof window !== "undefined" ? window : globalThis);

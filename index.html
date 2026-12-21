@@ -17,8 +17,19 @@
   main { display: grid; grid-template-columns: minmax(340px, 480px) 1fr; gap: 20px; padding: 12px 24px 40px; align-items: start; }
   @media (max-width: 900px) { main { grid-template-columns: 1fr; padding: 12px 16px 40px; } header { padding: 16px 16px 4px; } }
 
-  form section { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px 6px; margin-bottom: 14px; }
-  form h2 { margin: 0 0 10px; font-size: 15px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+  /* Form sections fold shut; the summary line says how much of each is filled. */
+  form .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 0 16px; margin-bottom: 10px; }
+  form .card[open] { padding-bottom: 6px; }
+  form .card summary { display: flex; align-items: center; gap: 10px; padding: 13px 0; cursor: pointer; list-style: none; }
+  form .card summary::-webkit-details-marker { display: none; }
+  form .card summary::before { content: "\25B8"; color: var(--muted); font-size: 13px; transition: transform .15s; }
+  form .card[open] summary::before { transform: rotate(90deg); }
+  form h2 { flex: 1; margin: 0; font-size: 15px; color: var(--ink); }
+  form h2 small { display: block; font-weight: 400; font-size: 12.5px; color: var(--muted); }
+  .prog { flex: none; font-size: 12.5px; font-weight: 600; color: var(--muted); background: var(--bg); border-radius: 99px; padding: 2px 9px; }
+  .prog:empty { display: none; }
+  .prog.done { color: #067647; background: #e7f6ee; }
+  .prog.todo { color: var(--miss-ink); background: var(--miss); }
   .row { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
   .row.three { grid-template-columns: 1fr 1fr 1fr; }
   @media (max-width: 420px) { .row, .row.three { grid-template-columns: 1fr; } }
@@ -60,6 +71,7 @@
   .tabs button[aria-selected=true] { background: var(--ink); color: #fff; border-color: var(--ink); }
   .status { margin: 0 0 10px; font-size: 13.5px; color: var(--muted); }
   .status.warn { color: var(--miss-ink); }
+  .status.ok { color: #067647; }
   .page { background: #e4e7eb; border: 1px solid var(--line); border-radius: 4px; padding: 12px;
           flex: 1 1 auto; min-height: 240px; overflow: auto; }
   @media (max-width: 900px) { .preview { position: static; max-height: none; } }
@@ -88,7 +100,10 @@
   select { display: block; width: 100%; margin-top: 4px; padding: 8px 10px; font: inherit; border: 1px solid var(--line); border-radius: 7px; background: #fff; }
   header .country { max-width: 520px; margin-top: 12px; }
   header .country span { padding: 9px 10px; font-weight: 600; }
-  header .country small { font-weight: 400; opacity: .8; }
+  header .country small { font-weight: 400; opacity: .8; color: inherit; }
+  .steps { margin: 6px 0 0; padding-left: 20px; color: var(--ink); }
+  .steps li { margin: 1px 0; }
+  .steps + p { font-size: 13px; }
   /* PDF forms (forms.js): page picture with the answers on top. */
   .sheet.form .bg { position: absolute; top: 0; }
   .sheet .ans { position: absolute; line-height: 1; white-space: nowrap; overflow: hidden; color: #111;
@@ -98,16 +113,25 @@
   .sheet .tr table { margin: 0; }
   /* Student profiles */
   .left { min-width: 0; }
-  .profiles { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px 10px; margin-bottom: 14px; }
-  .profiles h2 { margin: 0 0 10px; font-size: 15px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+  .profiles { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px 10px; margin-bottom: 10px; }
+  .profiles h2 { margin: 0 0 10px; font-size: 15px; }
   .profiles h2 small { text-transform: none; letter-spacing: 0; }
   .profiles label { margin-bottom: 6px; }
   .pstatus { margin: 0 0 10px; font-size: 13px; color: var(--muted); }
   .pstatus.ok { color: #067647; }
   .pstatus.bad { color: var(--miss-ink); font-weight: 600; }
-  .ptools { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pick { display: flex; gap: 8px; }
+  .pick select { margin: 0; flex: 1; min-width: 0; font-weight: 600; }
+  .pick .soft { flex: none; padding: 7px 12px; }
+  .ptools { display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-start; }
   .ptools button { padding: 5px 10px; font-size: 13px; }
-  .ptools .spacer { flex: 1; }
+  .ptools button[hidden] { display: none; }
+  .backup { margin-left: auto; font-size: 13px; text-align: right; }
+  .backup summary { cursor: pointer; color: var(--muted); padding: 5px 2px; }
+  .backup[open] { flex-basis: 100%; text-align: left; margin-left: 0; }
+  .backup .note { margin: 2px 0 8px; }
+  .status details { display: inline; }
+  .status summary { display: inline; cursor: pointer; text-decoration: underline; }
   .picks { display: flex; flex-direction: column; gap: 4px; margin: 4px 0 12px; font-size: 13.5px; }
   .picks label { display: flex; gap: 8px; align-items: center; margin: 0; font-weight: 500; }
   .picks .none { color: var(--muted); }
@@ -116,7 +140,8 @@
 <body>
 <header>
   <h1>Visa Letter Filler</h1>
-  <p>Fill in one student, check the preview, save the documents as PDF. Student profiles are saved in this browser on this computer only — nothing is sent anywhere.</p>
+  <ol class="steps"><li>Pick the country and a student (or start a new one)</li><li>Fill in the sections on the left; the letters update on the right</li><li>Save the documents</li></ol>
+  <p>Everything is saved by itself, in this browser on this computer only. Nothing is sent anywhere.</p>
   <div class="seg country" role="radiogroup" aria-label="Country">
     <label><input type="radio" name="country" value="za" checked><span>South Africa <small>· 5 letters</small></span></label>
     <label><input type="radio" name="country" value="ph"><span>Philippines <small>· 10 documents</small></span></label>
@@ -126,22 +151,27 @@
 <main>
   <div class="left">
   <section class="profiles" aria-label="Student profiles">
-    <h2>Student profile <small>— saved in this browser</small></h2>
-    <label>Saved students <select id="profileSelect"></select></label>
+    <h2>Saved students</h2>
+    <div class="pick">
+      <select id="profileSelect" aria-label="Saved students"></select>
+      <button type="button" id="profileNew" class="soft">+ New student</button>
+    </div>
     <p class="pstatus" id="profileStatus" role="status"></p>
     <div class="ptools">
-      <button type="button" id="profileNew">New student</button>
       <button type="button" id="profileDone">Mark as done</button>
       <button type="button" id="profileDelete">Delete</button>
-      <span class="spacer"></span>
-      <button type="button" id="profileExport" title="Download all saved students (and saved schools and staff details) as one file">Export backup</button>
-      <button type="button" id="profileImport" title="Add the students from a backup file">Import backup</button>
+      <details class="backup">
+        <summary>Backup</summary>
+        <p class="note">Students are saved in this browser only. Export a backup now and then, and to move students to another computer.</p>
+        <button type="button" id="profileExport" title="Download all saved students (and saved schools and staff details) as one file">Export backup</button>
+        <button type="button" id="profileImport" title="Add the students from a backup file">Import backup</button>
+      </details>
       <input type="file" id="profileFile" accept=".json,application/json" hidden>
     </div>
   </section>
   <form id="form" autocomplete="off" novalidate>
-    <section>
-      <h2>Student</h2>
+    <details class="card" open>
+      <summary><h2>Student</h2><span class="prog"></span></summary>
       <label>Student's full name <input type="text" name="sName" required></label>
       <div class="row">
         <div><label>Student is</label>
@@ -155,10 +185,10 @@
         <label>Student mobile <small>(footer of every letter)</small><input type="tel" name="sMobile" required></label>
         <label>Student email <input type="email" name="sEmail" required></label>
       </div>
-    </section>
+    </details>
 
-    <section>
-      <h2>Parent (sponsor)</h2>
+    <details class="card" open>
+      <summary><h2>Parent (sponsor)</h2><span class="prog"></span></summary>
       <div><label>Sponsoring parent</label>
         <div class="seg" role="radiogroup">
           <label><input type="radio" name="sponsor" value="father" checked><span>Father</span></label>
@@ -177,16 +207,16 @@
           <label><input type="radio" name="incomeType" value="salary" checked><span>Salary</span></label>
           <label><input type="radio" name="incomeType" value="business"><span>Business</span></label>
         </div><br></div>
-    </section>
+    </details>
 
-    <section>
-      <h2>Family &amp; address</h2>
+    <details class="card" open>
+      <summary><h2>Family &amp; address</h2><span class="prog"></span></summary>
       <label>Siblings' names <small>(optional — separate with commas)</small><input type="text" name="siblings"></label>
       <label>Home address <small>(one line with commas, or one part per line)</small><textarea name="address" required></textarea></label>
-    </section>
+    </details>
 
-    <section>
-      <h2>School</h2>
+    <details class="card" open>
+      <summary><h2>School</h2><span class="prog"></span></summary>
       <div class="seg wrap" role="radiogroup" id="schools">
         <label><input type="radio" name="school" value="mach1" checked><span>Mach1 · Springs</span></label>
         <label><input type="radio" name="school" value="worcester"><span>Worcester Flying School</span></label>
@@ -199,10 +229,10 @@
         <p class="note">Saved in this browser when you download, so it shows up as a button next time.</p>
       </div>
       <p class="note" id="savedNote" hidden><button type="button" id="forgetSchool" style="padding:4px 10px;font-size:12.5px">Remove this saved school</button></p>
-    </section>
+    </details>
 
-    <section>
-      <h2>Assets <small style="text-transform:none;letter-spacing:0">— amounts in rupees, words are written for you</small></h2>
+    <details class="card" open>
+      <summary><h2>Assets <small>— amounts in rupees, words are written for you</small></h2><span class="prog"></span></summary>
       <div class="row three">
         <label>Property (cents) <input type="text" name="propCents" required></label>
         <label>Place <input type="text" name="propPlace" required></label>
@@ -214,15 +244,15 @@
         <label>Gold value <input type="text" name="goldValue" inputmode="numeric" required><span class="words" data-for="goldValue"></span></label>
       </div>
       <label>Annual income <input type="text" name="incomeValue" inputmode="numeric" required><span class="words" data-for="incomeValue"></span></label>
-    </section>
+    </details>
 
-    <section>
-      <h2>Date on the letters</h2>
+    <details class="card" open>
+      <summary><h2>Date on the letters</h2><span class="prog"></span></summary>
       <div class="row">
         <label>Date <input type="date" name="date"></label>
         <label class="check" style="margin-top:22px"><input type="checkbox" name="dateBlank"> Leave blank (write by hand)</label>
       </div>
-    </section>
+    </details>
 
     <div class="actions">
       <button type="submit" class="primary" id="download">Save all 5 letters as PDF</button>
@@ -232,8 +262,8 @@
   </form>
 
   <form id="formPh" autocomplete="off" novalidate hidden>
-    <section>
-      <h2>Student <small style="text-transform:none;letter-spacing:0">— as in the passport</small></h2>
+    <details class="card" open>
+      <summary><h2>Student <small>— as in the passport</small></h2><span class="prog"></span></summary>
       <div class="row three">
         <label>First name <input type="text" name="sFirst"></label>
         <label>Middle name <small>(optional)</small><input type="text" name="sMiddle"></label>
@@ -263,10 +293,10 @@
       </div>
       <label>National ID no. <small>(Aadhaar)</small><input type="text" name="nationalId"></label>
       <label>Home address <small>(one line with commas, or one part per line)</small><textarea name="address"></textarea></label>
-    </section>
+    </details>
 
-    <section>
-      <h2>Passport</h2>
+    <details class="card" open>
+      <summary><h2>Passport</h2><span class="prog"></span></summary>
       <div class="row">
         <label>Passport no. <input type="text" name="passport"></label>
         <label>Place of issue <input type="text" name="ppPlace" placeholder="e.g. Kozhikode"></label>
@@ -275,11 +305,11 @@
         <label>Date of issue <input type="date" name="ppIssue"></label>
         <label>Expiry date <input type="date" name="ppExpiry"></label>
       </div>
-    </section>
+    </details>
 
-    <section>
-      <h2>Old passports <small style="text-transform:none;letter-spacing:0">— only if an original old passport can't be handed over</small></h2>
-      <p class="note" style="margin-top:0">Filling in old passport 1 adds the <b>Old Passport Declaration</b> to this student's documents.</p>
+    <details class="card" data-optional open>
+      <summary><h2>Old passports <small>— only if an original old passport can't be handed over</small></h2><span class="prog"></span></summary>
+      <p class="note" style="margin-top:0">Filling in an old passport adds the <b>Old Passport Declaration</b> to this student's documents.</p>
       <div class="row three">
         <label>Old passport 1 no. <input type="text" name="oldPp1"></label>
         <label>Issued on <input type="date" name="oldPpDate1"></label>
@@ -295,10 +325,10 @@
         <label>Issued on <input type="date" name="oldPpDate3"></label>
         <label>Place of issue <input type="text" name="oldPpPlace3"></label>
       </div>
-    </section>
+    </details>
 
-    <section>
-      <h2>Parents</h2>
+    <details class="card" open>
+      <summary><h2>Parents</h2><span class="prog"></span></summary>
       <div class="row three">
         <label>Father's name <input type="text" name="fatherName"></label>
         <label>Father's email <input type="email" name="fatherEmail"></label>
@@ -309,10 +339,10 @@
         <label>Mother's email <input type="email" name="motherEmail"></label>
         <label>Mother's mobile <input type="tel" name="motherMobile"></label>
       </div>
-    </section>
+    </details>
 
-    <section>
-      <h2>Sponsor <small style="text-transform:none;letter-spacing:0">— signs the financial support affidavit</small></h2>
+    <details class="card" open>
+      <summary><h2>Sponsor <small>— signs the financial support affidavit</small></h2><span class="prog"></span></summary>
       <div><label>Sponsoring parent <small>(if the mother signs, an NOC from the father is also needed)</small></label>
         <div class="seg" role="radiogroup">
           <label><input type="radio" name="sponsor" value="father" checked><span>Father</span></label>
@@ -328,10 +358,10 @@
       </div>
       <label>Sponsor's address <small>(leave empty if same as the student's)</small><input type="text" name="spAddress"></label>
       <label>City where it is signed <small>(also "Place" on the registration form)</small><input type="text" name="city"></label>
-    </section>
+    </details>
 
-    <section>
-      <h2>Course &amp; visa</h2>
+    <details class="card" open>
+      <summary><h2>Course &amp; visa</h2><span class="prog"></span></summary>
       <div class="row">
         <label>Aerowis reg. no. <input type="text" name="regNo"></label>
         <label>Batch start date <input type="date" name="batchStart"></label>
@@ -347,15 +377,15 @@
           <label><input type="radio" name="accommodation" value="yes"><span>Yes</span></label>
           <label><input type="radio" name="accommodation" value="no"><span>No</span></label>
         </div><br></div>
-    </section>
+    </details>
 
-    <section>
-      <h2>Date on the documents</h2>
+    <details class="card" open>
+      <summary><h2>Date on the documents</h2><span class="prog"></span></summary>
       <label>Date <small>(the joining letter email asks for a reply 7 days later)</small><input type="date" name="date"></label>
-    </section>
+    </details>
 
-    <section>
-      <h2>Authorisation letter <small style="text-transform:none;letter-spacing:0">— for the Aerowis person at the Consulate; saved in this browser</small></h2>
+    <details class="card" data-optional open>
+      <summary><h2>Authorisation letter <small>— for the Aerowis person at the Consulate; saved in this browser</small></h2><span class="prog"></span></summary>
       <div><label>Students on the letter <small>(tick up to 3 saved students; none ticked = no authorisation letter)</small></label>
         <div id="authPicks" class="picks"></div></div>
       <div><label>The authorised person will</label>
@@ -373,7 +403,7 @@
         <label>Signed by <input type="text" name="signName"></label>
         <label>Designation <input type="text" name="signTitle"></label>
       </div>
-    </section>
+    </details>
 
     <div class="actions">
       <button type="submit" class="primary" title="Visa form, covering letter, registration form, checklist, joining letter">Save the 5 PDF documents</button>

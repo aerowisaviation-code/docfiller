@@ -224,6 +224,10 @@ test("old passport declaration lists only the passports given", async () => {
     Object.assign({}, PH, { oldPp2: "k2222222", oldPpDate2: "2016-01-02", oldPpPlace2: "Kochi" }));
   assert.ok(two.text.includes("Passport Number K2222222, issued on 02-Jan-2016 at Kochi") && !two.text.includes("3."));
   assert.deepStrictEqual(two.missing, []);
+  // a date typed without its passport number keeps the line and reports the number
+  const noNum = await fillPh("T10_Old_Passport_Declaration", Object.assign({}, PH, { oldPpDate2: "2016-01-02", oldPpPlace2: "Kochi" }));
+  assert.ok(noNum.text.includes("issued on 02-Jan-2016 at Kochi"));
+  assert.deepStrictEqual(noNum.missing, ["2nd old passport no."]);
   // a 2nd passport number without its date is reported
   const half = await fillPh("T10_Old_Passport_Declaration", Object.assign({}, PH, { oldPp2: "k2" }));
   assert.deepStrictEqual(half.missing.sort(), ["2nd old passport issue date", "2nd old passport place of issue"]);

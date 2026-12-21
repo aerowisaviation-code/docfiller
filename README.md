@@ -25,12 +25,14 @@ Everything runs in your browser. Student details are saved only in that browser 
 - **Online:** open the GitHub Pages link (see setup below) and bookmark it.
 - **Offline:** download this repo and double-click `index.html`.
 
-Fill the form, check the live preview (blue = filled, red = still empty), then press
+The form is split into sections that fold open and shut. Each shows how many of its boxes are filled
+(boxes marked optional don't count); only the first unfinished one is open, and the next opens when you
+finish one. Fill the form, check the live preview (blue = filled, red = still empty), then press
 **Save all 5 letters as PDF** (one PDF, each letter starting on a new page) or
 **Save just this letter as PDF**. The browser's print window opens: choose **Save as PDF**
 as the destination (Safari on a Mac: **PDF ▾ → Save as PDF**, bottom left). The file name
 is filled in with the student's name. For Word files instead, use **Word (.zip)** (all 5 letters)
-or **…as Word** (the letter on screen). Press **New student** (or **Clear**) before the next student; the current one stays saved.
+or **…as Word** (the letter on screen). Press **+ New student** (or **Clear**) before the next student; the current one stays saved.
 
 To change a letter's wording for one student, click into the preview and type. The change goes into
 the PDF (not the Word files), and that letter stops following the form until you press **Reset this letter**.
@@ -55,10 +57,10 @@ the Word ones are edited in Word after download.
   (occupation STUDENT PILOT TRAINING, ROYHLE's address, 59 days, Manila, the document ticks, every Yes/No,
   sponsor N/A; CPL, IR and MEL, landline N/A, introduced by AEROWIS AVIATION LLP) are already printed on
   the form pictures in `originals/ph/`. Date and signature on page 2 of the visa form are left for the student.
-- **Old passport declaration**: only included when "Old passport 1" is filled in. Old passports 2 and 3
-  are optional; an empty one is left out of the letter.
+- **Old passport declaration**: only included when an old passport box is filled in. Old passports 2 and 3
+  are optional; an empty one is left out of the letter, and a date or place without its number is reported.
 - **Authorisation letter** (for the Aerowis person who goes to the Consulate): tick up to 3 saved
-  Philippines students; their names and passport numbers go into the letter (unused lines are left out).
+  Philippines students (finished ones too, for collecting passports); their names and passport numbers go into the letter (unused lines are left out).
   Choose submit, collect, or both; enclosure (3) is added only when collecting. The authorised person and
   the signatory are remembered in that browser and stay after **Clear**. The letter is not counted in a
   student's "still empty" list.
@@ -83,7 +85,7 @@ Each student is saved as a profile, so you can fill in what you have now and the
   the "Leave blank" tick stays as you left it) and the authorisation-letter details (those belong to the browser).
 - **Where they are kept:** in that browser on that computer only. A colleague on another computer
   won't see them.
-  **Export backup** downloads every saved student (plus saved schools and the authorisation-letter details) as one
+  Under **Backup**, **Export backup** downloads every saved student (plus saved schools and the authorisation-letter details) as one
   file; **Import backup** adds them in another browser or after a reset. Importing never deletes:
   a student already there is only replaced by a newer copy.
 - **Back up regularly.** Clearing the browser's history/site data deletes the profiles. Safari on a
@@ -116,7 +118,7 @@ The original red-text letters are in `originals/`. To change the wording:
 1. Edit the letter in `originals/` (keep the per-student parts in red).
 2. If you added, removed or moved red parts, update that letter's list in
    `tools/build_templates.py` (one entry per red part, in order).
-3. Run `npm run build` (needs Python 3 with `lxml`), then `npm test`.
+3. Run `npm run build` (needs Python 3 with `lxml`, run as `python`), then `npm test`.
 
 To add a new letter, put it in `originals/` with a number prefix (e.g. `6_Name.docx`),
 add an entry for it in `SPECS` in `tools/build_templates.py`, then rebuild and test. Any

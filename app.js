@@ -30,7 +30,7 @@
   // the authorisation letter when students are ticked for it.
   const OLD_PP = "T10_Old_Passport_Declaration", AUTH = "T11_Authorisation_Letter";
   function needed(t, values = valuesFor(t)) {
-    if (t.file === OLD_PP) return !!values.oldPp1;
+    if (t.file === OLD_PP) return !!(values.oldRow1 || values.oldRow2 || values.oldRow3);
     if (t.file === AUTH) return !!values.st1Name;
     return true;
   }
@@ -97,7 +97,7 @@
   const SCHOOLS_KEY = "docfiller.schools";
   const STAFF_KEY = "docfiller.staff";
   // The authorisation letter's person and signatory belong to the browser, not to a student.
-  const STAFF = ["authTitle", "authName", "authAadhaar", "authAct", "signName", "signTitle"];
+  const STAFF = [...window.DocProfiles.NOT_SAVED].filter((k) => k !== "date");
   const PICKS_KEY = "docfiller.authPicks";
   const schoolsBox = document.getElementById("schools");
   const otherLabel = schoolsBox.querySelector('input[value="other"]').parentElement;
@@ -184,8 +184,9 @@
 
   function renderPicks() {
     const box = document.getElementById("authPicks");
-    const all = LS ? P.all(LS).filter((p) => p.country === "ph" && !p.done) : [];
     const picks = authPicks().filter((id) => LS && P.load(LS, id));
+    // Finished students too: passports are often collected after a student is marked done.
+    const all = LS ? P.all(LS).filter((p) => p.country === "ph").sort((a, b) => a.done - b.done) : [];
     box.innerHTML = "";
     if (!all.length) {
       box.innerHTML = '<span class="none">No saved Philippines students yet.</span>';
@@ -199,7 +200,7 @@
       cb.checked = picks.includes(p.id);
       cb.disabled = !cb.checked && picks.length >= 3;
       const passport = String(p.data.passport || "").toUpperCase();
-      label.append(cb, document.createTextNode(`${p.name}${passport ? " · " + passport : " · no passport no. yet"}`));
+      label.append(cb, document.createTextNode(`${p.name}${passport ? " · " + passport : " · no passport no. yet"}${p.done ? " (done)" : ""}`));
       box.appendChild(label);
     }
   }
@@ -277,7 +278,7 @@
     const when = (ms) => new Date(ms).toLocaleDateString(undefined, { day: "numeric", month: "short" });
     const label = (p) => `${p.name}${p.left === 0 ? " · all filled" : p.left ? ` · ${p.left} left` : ""} · ${when(p.updated)}`;
     pSelect.innerHTML = "";
-    pSelect.appendChild(opt("", C.profileId ? "— New student —" : "— New student (not saved yet) —"));
+    pSelect.appendChild(opt("", all.length ? "Choose a saved student…" : "No saved students yet"));
     for (const [title, items] of [["In progress", all.filter((p) => !p.done)], ["Finished", all.filter((p) => p.done)]]) {
       if (!items.length) continue;
       const g = document.createElement("optgroup");
@@ -287,7 +288,7 @@
     }
     const cur = all.find((p) => p.id === C.profileId);
     pSelect.value = cur ? cur.id : "";
-    pDone.disabled = pDelete.disabled = !cur;
+    pDone.hidden = pDelete.hidden = !cur;
     pDone.textContent = cur && cur.done ? "Move back to in progress" : "Mark as done";
     if (!LS) {
       pStatus.className = "pstatus bad";
@@ -298,11 +299,11 @@
         "). Export a backup now, then delete finished students to make room.";
     } else if (cur) {
       pStatus.className = "pstatus ok";
-      pStatus.textContent = `✓ Saved on this computer at ${new Date(cur.updated).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` +
-        (cur.done ? " · marked as done" : "") + " — changes save by themselves.";
+      pStatus.textContent = `✓ Saved automatically · ${new Date(cur.updated).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` +
+        (cur.done ? " · marked as done" : "");
     } else {
       pStatus.className = "pstatus" + (C.note ? " bad" : "");
-      pStatus.textContent = (C.note ? C.note + " " : "") + "Not saved yet. Type the student's name and the profile saves by itself from then on.";
+      pStatus.textContent = (C.note ? C.note + " " : "") + "New student — saving starts once you type their name.";
     }
   }
 
@@ -349,6 +350,7 @@
     rememberOpen();
     renderTabs();
     update();
+    if (!keepTab) foldSections();
     renderProfiles();
   }
 
@@ -364,23 +366,9 @@
     rememberOpen();
     renderTabs();
     update();
+    foldSections();
     renderProfiles();
     return true;
-  }
-
-  // Backup files are read back into the page, so keep only plain letter markup from them.
-  function cleanHtml(html) {
-    const tpl = document.createElement("template");
-    tpl.innerHTML = html;
-    tpl.content.querySelectorAll("script,iframe,object,embed,link,meta,style,base,form,input,textarea,button").forEach((e) => e.remove());
-    for (const el of tpl.content.querySelectorAll("*")) {
-      for (const a of [...el.attributes]) {
-        const bad = /^on/i.test(a.name) ||
-          (/^(src|href|xlink:href|srcset|action|formaction)$/i.test(a.name) && !/^(docfiller-media:|data:image\/|#)/i.test(a.value.trim()));
-        if (bad) el.removeAttribute(a.name);
-      }
-    }
-    return tpl.innerHTML;
   }
 
   function exportBackup() {
@@ -402,7 +390,7 @@
     const incoming = backup.profiles.map((p) => {
       if (!p || typeof p !== "object" || !p.edited || typeof p.edited !== "object") return p;
       const edited = {};
-      for (const [f, paras] of Object.entries(p.edited)) edited[f] = Array.isArray(paras) ? paras.map((h) => cleanHtml(String(h))) : paras;
+      for (const [f, paras] of Object.entries(p.edited)) edited[f] = Array.isArray(paras) ? paras.map((h) => P.cleanHtml(String(h), document)) : paras;
       return Object.assign({}, p, { edited });
     });
     let r;
@@ -440,7 +428,7 @@
       return;
     }
     if (id) openProfile(id);
-    else { C.profileId = null; blankForm(); rememberOpen(); renderTabs(); update(); renderProfiles(); }
+    else { C.profileId = null; blankForm(); rememberOpen(); renderTabs(); update(); foldSections(); renderProfiles(); }
   });
   document.getElementById("profileNew").addEventListener("click", () => { if (newStudent()) window.scrollTo(0, 0); });
   pDone.addEventListener("click", () => {
@@ -476,6 +464,12 @@
   // Another tab saved or deleted a student (this event never fires for this tab's own saves).
   // If it is a student open here, take the other tab's copy, so neither tab undoes the other.
   window.addEventListener("storage", (e) => {
+    // Ticked students and the authorisation-letter details are shared by all tabs.
+    if (e.key === PICKS_KEY || e.key === STAFF_KEY) {
+      if (e.key === STAFF_KEY) restoreStaff();
+      if (country === "ph") { renderPicks(); renderTabs(); update(); }
+      return;
+    }
     if (e.key && !e.key.startsWith(P.PREFIX)) return;
     for (const [code, c] of Object.entries(COUNTRIES)) {
       if (!c.profileId || (e.key && e.key !== P.PREFIX + c.profileId)) continue;
@@ -490,6 +484,46 @@
     rememberOpen();
     renderProfiles();
   });
+
+  // ---- Form sections ---------------------------------------------------------
+  // Each section folds; its badge says how many of its boxes are filled ("(optional)" ones don't count).
+
+  function sectionFields(card) {
+    // dropdowns always hold a choice, so only typed boxes count
+    return [...card.querySelectorAll("input[name], textarea[name]")].filter((el) =>
+      !["radio", "checkbox", "hidden"].includes(el.type) && !el.disabled && !el.closest("[hidden]") &&
+      !/optional|leave empty/i.test((el.closest("label") || {}).textContent || ""));
+  }
+
+  const sectionDone = (card) => sectionFields(card).every((el) => el.value.trim());
+
+  function showProgress(form = C.form) {
+    const cards = [...form.querySelectorAll(".card")];
+    for (const [i, card] of cards.entries()) {
+      const fields = sectionFields(card);
+      const filled = fields.filter((el) => el.value.trim()).length;
+      const badge = card.querySelector(".prog");
+      const optional = card.hasAttribute("data-optional");
+      // Just finished this section: open the next unfinished one, like turning a page.
+      const done = !optional && filled === fields.length;
+      if (done && card.dataset.done === "no") {
+        const next = cards.slice(i + 1).find((c) => !c.hasAttribute("data-optional") && !sectionDone(c));
+        if (next) next.open = true;
+      }
+      card.dataset.done = done ? "yes" : "no";
+      badge.className = "prog" + (optional ? "" : filled === fields.length ? " done" : filled ? " todo" : "");
+      badge.textContent = optional ? (filled ? `${filled} filled` : "only if needed")
+        : filled === fields.length ? "✓ Done" : `${filled} of ${fields.length}`;
+    }
+  }
+
+  // Only the first unfinished section open (on opening a student, not while typing).
+  function foldSections(form = C.form) {
+    const cards = [...form.querySelectorAll(".card")];
+    const first = cards.find((c) => !c.hasAttribute("data-optional") && !sectionDone(c));
+    for (const card of cards) { card.open = card === first; delete card.dataset.done; }
+    showProgress(form);
+  }
 
   // ---- Preview -------------------------------------------------------------
 
@@ -542,24 +576,34 @@
 
     const missing = new Set();
     // The authorisation letter covers several students, so its blanks aren't this student's.
+    const v = valuesFor(t);   // same for every document of this country
     for (const tt of list()) {
-      const v = valuesFor(tt);
       if (tt.file !== AUTH && needed(tt, v)) missingFor(tt, v).forEach((m) => missing.add(m));
     }
     C.left = missing.size;   // shown in the saved-students list
-    status.className = "status" + (missing.size ? " warn" : "");
-    status.textContent = (C.edited[t.file] ? "Edited by hand — form changes don't reach this letter until Reset. " : "") +
-      (missing.size ? "Still empty: " + [...missing].join(", ") : "All fields filled — ready to download.");
+    const wasOpen = !!status.querySelector("details[open]");
+    status.className = "status" + (missing.size ? " warn" : " ok");
+    status.textContent = C.edited[t.file] ? "Edited by hand — form changes don't reach this letter until Reset. " : "";
+    if (!missing.size) status.append("✓ Everything is filled in — ready to save.");
+    else {
+      status.append(`${missing.size} ${missing.size === 1 ? "box is" : "boxes are"} still empty (red in the letter). `);
+      const d = document.createElement("details");
+      d.open = wasOpen;
+      d.innerHTML = "<summary>Show which</summary>";
+      d.append(" " + [...missing].join(", "));
+      status.append(d);
+    }
   }
 
   function renderTabs() {
     tabs.innerHTML = "";
+    const v = list().length ? valuesFor(list()[0]) : {};
     list().forEach((t, i) => {
       const b = document.createElement("button");
       b.type = "button";
       b.setAttribute("role", "tab");
       b.textContent = `${i + 1}. ${t.title}` + (C.word ? (wordOnly(t) ? " · Word" : " · PDF") : "") +
-        (needed(t) ? "" : " · not needed") + (C.edited[t.file] ? " ✎" : "");
+        (needed(t, v) ? "" : " · not needed") + (C.edited[t.file] ? " ✎" : "");
       b.setAttribute("aria-selected", String(i === C.current));
       b.onclick = () => { C.current = i; renderTabs(); renderPreview(); };
       tabs.appendChild(b);
@@ -586,7 +630,8 @@
 
   function confirmMissing(items) {
     const missing = new Set();
-    for (const t of items) missingFor(t, valuesFor(t)).forEach((m) => missing.add(m));
+    const v = items.length ? valuesFor(items[0]) : {};
+    for (const t of items) missingFor(t, v).forEach((m) => missing.add(m));
     return !missing.size || window.confirm("These are still empty and will be left blank:\n\n• " +
       [...missing].join("\n• ") + "\n\nContinue anyway?");
   }
@@ -615,12 +660,13 @@
 
   // Word files: one letter as .docx, several as a .zip of .docx. PDF forms have no Word version.
   async function downloadWord(items) {
-    const word = items.filter((t) => wordOk(t) && (items.length === 1 || needed(t)));
+    const v = items.length ? valuesFor(items[0]) : {};
+    const word = items.filter((t) => wordOk(t) && (items.length === 1 || needed(t, v)));
     if (!word.length) return alert("This one is saved as PDF. Use “Save just this letter as PDF”.");
     if (!confirmMissing(word)) return;
     const student = studentName();
     const docs = [];
-    for (const t of word) docs.push({ t, data: (await F.fillDocx(JSZip, t.bytes, valuesFor(t))).data });
+    for (const t of word) docs.push({ t, data: (await F.fillDocx(JSZip, t.bytes, v)).data });
     if (docs.length === 1) {
       save(new Blob([docs[0].data], { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" }),
         `${student} - ${docs[0].t.title}.docx`);
@@ -641,6 +687,8 @@
   }
 
   function update() {
+    showProgress();
+    renderTabs();   // "not needed" labels follow the form
     if (country === "za") {
       const form = C.form;
       form.elements.date.disabled = form.elements.dateBlank.checked;
@@ -673,6 +721,7 @@
       C.opened = true;
       const id = loadJson(OPEN_KEY, {})[code];
       if (id && LS && P.load(LS, id)) return openProfile(id);
+      foldSections();
     }
     // Its student was changed in another tab while this country was in the background.
     if (C.stale && C.profileId) return openProfile(C.profileId, true);
@@ -690,7 +739,8 @@
     form.addEventListener("change", () => { if (code === country) { update(); autosave(); } });
     form.addEventListener("submit", (e) => {
       e.preventDefault();
-      printLetters(list().filter((t) => pdfOk(t) && needed(t)), `${studentName()} - ${C.bundle}`);
+      const v = list().length ? valuesFor(list()[0]) : {};
+      printLetters(list().filter((t) => pdfOk(t) && needed(t, v)), `${studentName()} - ${C.bundle}`);
     });
     form.querySelector("[data-act=word]").addEventListener("click", () => downloadWord(list()).catch(fail));
     form.querySelector("[data-act=clear]").addEventListener("click", () => { if (newStudent()) window.scrollTo(0, 0); });

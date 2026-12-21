@@ -247,8 +247,8 @@ PH_FIELDS = {
     "[Consulate acknowledgement letter(s) \u2013 keep only when collecting passports]": "{{ackEnclosure}}",
 }
 
-# "cond": a paragraph holding {{key}} is left out of the letter when that value is empty
-# (fill.js removes paragraphs marked {{?key}}). "replace": plain text to change, e.g. a
+# "cond": {placeholder: switch} - the paragraph holding {{placeholder}} is left out of the letter
+# when the switch value is empty (fill.js removes paragraphs marked {{?switch}}). "replace": plain text to change, e.g. a
 # separator that belongs to an optional part.
 PH_SPECS = {
     "T01_Appointment_Email": {"title": "Appointment Email", "drop": ["Drafted by the Admin"]},
@@ -267,12 +267,12 @@ PH_SPECS = {
                 "[Place of Issue]": ["{{oldPpPlace1}}", "{{oldPpPlace2}}", "{{oldPpPlace3}}"],
                 "[Old Passport Number 1]": ["{{oldPp1}}"], "[Old Passport Number 2]": ["{{oldPp2}}"],
                 "[Old Passport Number 3]": ["{{oldPp3}}"]},
-        "cond": ["oldPp2", "oldPp3"]},
+        "cond": {"oldPp2": "oldRow2", "oldPp3": "oldRow3"}},
     "T11_Authorisation_Letter": {"title": "Authorisation Letter",
         "seq": {"[dd-mmm-yyyy]": ["{{date}}"],
                 "[Student Full Name]": ["{{st1Name}}", "{{st2Name}}", "{{st3Name}}"],
                 "[Passport Number]": ["{{st1Pp}}", "{{st2Pp}}", "{{st3Pp}}"]},
-        "cond": ["st2Name", "st3Name"],
+        "cond": {"st2Name": "st2Name", "st3Name": "st3Name"},
         # enclosure (3) is only there when collecting passports; its "; (3) " comes with it
         "replace": {"; (3) ": ""}},
 }
@@ -339,11 +339,11 @@ def build_ph(name, spec):
         for h in list(root.iter(w("highlight"))):
             h.getparent().remove(h)
         # Lines that disappear when their value is empty get a {{?key}} marker in front.
-        for key in spec.get("cond", []):
+        for key, switch in spec.get("cond", {}).items():
             for p in root.iter(w("p")):
                 if "{{" + key + "}}" in para_text(p):
                     first = next(p.iter(w("t")))
-                    first.text = "{{?" + key + "}}" + (first.text or "")
+                    first.text = "{{?" + switch + "}}" + (first.text or "")
     left = {k: v for k, v in seq.items() if v}
     if left:
         sys.exit(f"{name}: seq entries not used: {left}")
@@ -351,8 +351,8 @@ def build_ph(name, spec):
         missing = [k for k, n in counts.items() if not n]
         if missing:
             sys.exit(f"{name}: {what} text not found: {missing}")
-    for key in spec.get("cond", []):
-        if not any("{{?" + key + "}}" in para_text(p) for root in roots.values() for p in root.iter(w("p"))):
+    for key, switch in spec.get("cond", {}).items():
+        if not any("{{?" + switch + "}}" in para_text(p) for root in roots.values() for p in root.iter(w("p"))):
             sys.exit(f"{name}: cond {key} not found")
     out = ROOT / "templates" / "ph" / f"{name}.docx"
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zout:
