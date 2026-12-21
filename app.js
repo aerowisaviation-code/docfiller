@@ -19,12 +19,21 @@
     ph: { form: document.getElementById("formPh"), compute: F.computePhValues, current: 0, edited: {},
       bundle: "Philippines Visa Documents", script: "templates-ph.js",
       // The boss's format: these come out as Word only, the other 5 as PDF only.
-      word: new Set(["T01_Appointment_Email", "T05_Financial_Support", "T12_Joining_Letter_Email"]) },
+      word: new Set(["T01_Appointment_Email", "T04_Financial_Support", "T08_Joining_Letter_Email",
+        "T10_Old_Passport_Declaration", "T11_Authorisation_Letter"]) },
   };
   // South Africa letters can be saved either way; a country with a word list splits them.
   const wordOnly = (t) => !!(COUNTRIES[t.country].word && COUNTRIES[t.country].word.has(t.file));
   const pdfOk = (t) => !wordOnly(t);
   const wordOk = (t) => !t.pages && (!COUNTRIES[t.country].word || wordOnly(t));
+  // Only some students need these: the declaration when an old passport is given,
+  // the authorisation letter when students are ticked for it.
+  const OLD_PP = "T10_Old_Passport_Declaration", AUTH = "T11_Authorisation_Letter";
+  function needed(t, values = valuesFor(t)) {
+    if (t.file === OLD_PP) return !!values.oldPp1;
+    if (t.file === AUTH) return !!values.st1Name;
+    return true;
+  }
   const COUNTRY_KEY = "docfiller.country";
   let country = "za";
   let C = COUNTRIES.za;
@@ -87,7 +96,9 @@
 
   const SCHOOLS_KEY = "docfiller.schools";
   const STAFF_KEY = "docfiller.staff";
-  const STAFF = ["adminName", "adminPhone", "coordName", "coordPhone"];
+  // The authorisation letter's person and signatory belong to the browser, not to a student.
+  const STAFF = ["authTitle", "authName", "authAadhaar", "authAct", "signName", "signTitle"];
+  const PICKS_KEY = "docfiller.authPicks";
   const schoolsBox = document.getElementById("schools");
   const otherLabel = schoolsBox.querySelector('input[value="other"]').parentElement;
 
@@ -131,7 +142,7 @@
 
   function restoreStaff() {
     const saved = loadJson(STAFF_KEY, {});
-    for (const k of STAFF) COUNTRIES.ph.form.elements[k].value = saved[k] || "";
+    for (const k of STAFF) if (saved[k] || !(k === "authTitle" || k === "authAct")) COUNTRIES.ph.form.elements[k].value = saved[k] || "";
   }
 
   function saveStaff() {
@@ -156,7 +167,41 @@
 
   function valuesFor(t) {
     const c = COUNTRIES[t.country];
-    return c.compute(readForm(false, c.form));
+    return c.compute(readForm(false, c.form), t.country === "ph" ? authBatch() : undefined);
+  }
+
+  // Students ticked for the authorisation letter (saved Philippines profiles, up to 3).
+  function authPicks() {
+    const ids = loadJson(PICKS_KEY, []);
+    return Array.isArray(ids) ? ids.filter((id) => typeof id === "string").slice(0, 3) : [];
+  }
+
+  function authBatch() {
+    if (!LS) return [];
+    return authPicks().map((id) => P.load(LS, id)).filter((p) => p && p.country === "ph")
+      .map((p) => { const v = F.computePhValues(p.data); return { name: v.sName, passport: v.passport }; });
+  }
+
+  function renderPicks() {
+    const box = document.getElementById("authPicks");
+    const all = LS ? P.all(LS).filter((p) => p.country === "ph" && !p.done) : [];
+    const picks = authPicks().filter((id) => LS && P.load(LS, id));
+    box.innerHTML = "";
+    if (!all.length) {
+      box.innerHTML = '<span class="none">No saved Philippines students yet.</span>';
+      return;
+    }
+    for (const p of all) {
+      const label = document.createElement("label");
+      const cb = document.createElement("input");
+      cb.type = "checkbox";   // no name: not part of the student's form or profile
+      cb.dataset.id = p.id;
+      cb.checked = picks.includes(p.id);
+      cb.disabled = !cb.checked && picks.length >= 3;
+      const passport = String(p.data.passport || "").toUpperCase();
+      label.append(cb, document.createTextNode(`${p.name}${passport ? " · " + passport : " · no passport no. yet"}`));
+      box.appendChild(label);
+    }
   }
 
   function missingFor(t, values) {
@@ -165,6 +210,286 @@
     for (const xml of Object.values(t.parts)) F.fillXml(xml, values, missing);
     return missing;
   }
+
+  // ---- Student profiles (profiles.js; this browser only) ---------------------
+
+  const P = window.DocProfiles;
+  const OPEN_KEY = "docfiller.openProfile";   // which profile each country had open, for the next visit
+  const LS = (() => { try { return window.localStorage; } catch (e) { return null; } })();
+  const pSelect = document.getElementById("profileSelect");
+  const pStatus = document.getElementById("profileStatus");
+  const pDone = document.getElementById("profileDone");
+  const pDelete = document.getElementById("profileDelete");
+  const pFile = document.getElementById("profileFile");
+  let persistAsked = false;
+
+  // Picture links of each loaded template, so typed-over letters can be saved without blob: links.
+  function mediaMap() {
+    const m = {};
+    for (const t of list()) {
+      if (t.files) m[t.file] = Object.fromEntries(Object.entries(t.files).filter(([n]) => n.startsWith("word/media/")));
+    }
+    return m;
+  }
+
+  const formState = (c = C) => JSON.stringify(P.snapshot(readForm(true, c.form)));
+  // True when the form or a letter holds something that isn't saved anywhere yet.
+  const unsavedWork = () => !C.profileId && (formState() !== C.blank || Object.keys(C.edited).length > 0);
+
+  function rememberOpen() {
+    storeJson(OPEN_KEY, { za: COUNTRIES.za.profileId || null, ph: COUNTRIES.ph.profileId || null });
+  }
+
+  function profilesHere() {
+    if (!LS) return [];
+    try { return P.all(LS).filter((p) => p.country === country); } catch (e) { return []; }
+  }
+
+  // Saves the open student straight away; starts a profile once the student's name is typed.
+  function autosave() {
+    if (!LS) return renderProfiles();
+    const data = P.snapshot(readForm(false));
+    const name = P.nameOf(country, data);
+    const prev = C.profileId ? P.load(LS, C.profileId) : null;
+    if (!C.profileId) {
+      if (!name) return renderProfiles();
+      C.profileId = P.newId();
+      C.note = null;
+      rememberOpen();
+      if (!persistAsked && navigator.storage && navigator.storage.persist) {
+        persistAsked = true;
+        navigator.storage.persist().catch(() => {});   // asks the browser not to clear the site's storage
+      }
+    }
+    const now = Date.now();
+    const p = { v: 1, id: C.profileId, country, name: name || (prev && prev.name) || "Unnamed student", data,
+      edited: P.mediaOut(C.edited, mediaMap()), done: !!(prev && prev.done), created: prev ? prev.created : now,
+      updated: now, left: typeof C.left === "number" ? C.left : null };
+    try { P.save(LS, p); C.saveError = null; }
+    catch (e) { C.saveError = e; }
+    renderProfiles();
+  }
+
+  function renderProfiles() {
+    if (country === "ph") renderPicks();
+    const all = profilesHere();
+    const opt = (value, text) => { const o = document.createElement("option"); o.value = value; o.textContent = text; return o; };
+    const when = (ms) => new Date(ms).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+    const label = (p) => `${p.name}${p.left === 0 ? " · all filled" : p.left ? ` · ${p.left} left` : ""} · ${when(p.updated)}`;
+    pSelect.innerHTML = "";
+    pSelect.appendChild(opt("", C.profileId ? "— New student —" : "— New student (not saved yet) —"));
+    for (const [title, items] of [["In progress", all.filter((p) => !p.done)], ["Finished", all.filter((p) => p.done)]]) {
+      if (!items.length) continue;
+      const g = document.createElement("optgroup");
+      g.label = `${title} (${items.length})`;
+      items.forEach((p) => g.appendChild(opt(p.id, label(p))));
+      pSelect.appendChild(g);
+    }
+    const cur = all.find((p) => p.id === C.profileId);
+    pSelect.value = cur ? cur.id : "";
+    pDone.disabled = pDelete.disabled = !cur;
+    pDone.textContent = cur && cur.done ? "Move back to in progress" : "Mark as done";
+    if (!LS) {
+      pStatus.className = "pstatus bad";
+      pStatus.textContent = "This browser blocks saving (private window?). Profiles can't be saved here.";
+    } else if (C.saveError) {
+      pStatus.className = "pstatus bad";
+      pStatus.textContent = "Not saved! The browser refused to store this student (" + C.saveError.message +
+        "). Export a backup now, then delete finished students to make room.";
+    } else if (cur) {
+      pStatus.className = "pstatus ok";
+      pStatus.textContent = `✓ Saved on this computer at ${new Date(cur.updated).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` +
+        (cur.done ? " · marked as done" : "") + " — changes save by themselves.";
+    } else {
+      pStatus.className = "pstatus" + (C.note ? " bad" : "");
+      pStatus.textContent = (C.note ? C.note + " " : "") + "Not saved yet. Type the student's name and the profile saves by itself from then on.";
+    }
+  }
+
+  // Empties the form for the next student (staff details stay, the date is today).
+  function blankForm(c = C) {
+    c.form.reset();
+    c.edited = {};
+    c.current = 0;
+    c.form.elements.date.value = isoDate(new Date());
+    if (c === COUNTRIES.ph) restoreStaff();
+  }
+
+  function applyData(data) {
+    const form = C.form;
+    for (const [k, v] of Object.entries(data)) {
+      const el = form.elements[k];
+      if (!el) continue;
+      if (typeof RadioNodeList !== "undefined" && el instanceof RadioNodeList) el.value = String(v);
+      else if (el.type === "checkbox") el.checked = v === true;
+      else if (el.type === "radio") el.checked = el.value === v;
+      else el.value = v;
+    }
+    // A school saved by name: pick its button again if it is still among the saved schools.
+    if (data.school === "other" && data.oSchool) {
+      const i = loadSchools().findIndex((s) => s.school.toLowerCase() === String(data.oSchool).toLowerCase());
+      if (i >= 0) form.elements.school.value = "saved:" + i;
+    }
+  }
+
+  // keepTab: reloading the same student (changed in another tab), so stay on the letter shown.
+  function openProfile(id, keepTab) {
+    const p = LS && P.load(LS, id);
+    if (!p) { alert("That student's profile could not be found (deleted in another tab?)."); renderProfiles(); return; }
+    const tab = C.current;
+    C.profileId = null;   // detach first, so nothing is saved over a profile while the form changes
+    blankForm();
+    applyData(p.data);
+    C.edited = P.mediaIn(p.edited, mediaMap());
+    if (keepTab) C.current = tab;
+    C.profileId = p.id;
+    C.saveError = null;
+    C.note = null;
+    C.stale = false;
+    rememberOpen();
+    renderTabs();
+    update();
+    renderProfiles();
+  }
+
+  function newStudent() {
+    if (unsavedWork() && !window.confirm("Start a new student?\n\nWhat you typed isn't saved: a profile only starts once the student's name is filled in.")) {
+      renderProfiles();
+      return false;
+    }
+    C.profileId = null;
+    C.saveError = null;
+    C.note = null;
+    blankForm();
+    rememberOpen();
+    renderTabs();
+    update();
+    renderProfiles();
+    return true;
+  }
+
+  // Backup files are read back into the page, so keep only plain letter markup from them.
+  function cleanHtml(html) {
+    const tpl = document.createElement("template");
+    tpl.innerHTML = html;
+    tpl.content.querySelectorAll("script,iframe,object,embed,link,meta,style,base,form,input,textarea,button").forEach((e) => e.remove());
+    for (const el of tpl.content.querySelectorAll("*")) {
+      for (const a of [...el.attributes]) {
+        const bad = /^on/i.test(a.name) ||
+          (/^(src|href|xlink:href|srcset|action|formaction)$/i.test(a.name) && !/^(docfiller-media:|data:image\/|#)/i.test(a.value.trim()));
+        if (bad) el.removeAttribute(a.name);
+      }
+    }
+    return tpl.innerHTML;
+  }
+
+  function exportBackup() {
+    if (!LS) return alert("This browser blocks saving, so there is nothing to export.");
+    const profiles = P.all(LS);
+    const backup = { app: "docfiller", version: 1, exported: new Date().toISOString(), profiles,
+      schools: loadSchools(), staff: loadJson(STAFF_KEY, {}) };
+    save(new Blob([JSON.stringify(backup, null, 1)], { type: "application/json" }),
+      `Visa Letter Filler backup ${isoDate(new Date())} (${profiles.length} students).json`);
+  }
+
+  async function importBackup(file) {
+    let backup;
+    try { backup = JSON.parse(await file.text()); }
+    catch (e) { return alert("That file isn't a Visa Letter Filler backup (it could not be read)."); }
+    if (!backup || backup.app !== "docfiller" || !Array.isArray(backup.profiles)) {
+      return alert("That file isn't a Visa Letter Filler backup.");
+    }
+    const incoming = backup.profiles.map((p) => {
+      if (!p || typeof p !== "object" || !p.edited || typeof p.edited !== "object") return p;
+      const edited = {};
+      for (const [f, paras] of Object.entries(p.edited)) edited[f] = Array.isArray(paras) ? paras.map((h) => cleanHtml(String(h))) : paras;
+      return Object.assign({}, p, { edited });
+    });
+    let r;
+    try { r = P.merge(LS, incoming); }
+    catch (e) { return alert("Could not save the imported students: " + e.message); }
+    // Saved schools by name, and staff details only where this browser has none yet.
+    const schools = loadSchools();
+    let newSchools = 0;
+    for (const s of Array.isArray(backup.schools) ? backup.schools : []) {
+      if (!s || typeof s.school !== "string" || typeof s.town !== "string" || typeof s.address !== "string") continue;
+      if (schools.some((x) => x.school.toLowerCase() === s.school.toLowerCase())) continue;
+      schools.push({ school: s.school, town: s.town, address: s.address });
+      newSchools++;
+    }
+    if (newSchools) { storeJson(SCHOOLS_KEY, schools); renderSavedSchools(); }
+    const staff = loadJson(STAFF_KEY, {});
+    if (!STAFF.some((k) => staff[k]) && backup.staff && typeof backup.staff === "object") {
+      const s = {};
+      for (const k of STAFF) s[k] = typeof backup.staff[k] === "string" ? backup.staff[k] : "";
+      storeJson(STAFF_KEY, s);
+      restoreStaff();
+    }
+    if (C.profileId && (r.updated > 0 || newSchools)) openProfile(C.profileId);   // show the newer copy of the open student
+    else { update(); renderProfiles(); }
+    alert(`Backup imported.\n\nNew students added: ${r.added}\nUpdated with a newer copy: ${r.updated}\n` +
+      `Already here (kept as is): ${r.kept}` + (r.skipped ? `\nSkipped (damaged): ${r.skipped}` : "") +
+      (newSchools ? `\nSaved schools added: ${newSchools}` : ""));
+  }
+
+  pSelect.addEventListener("change", () => {
+    const id = pSelect.value;
+    if (id === (C.profileId || "")) return;
+    if (unsavedWork() && !window.confirm("Open another student?\n\nWhat you typed isn't saved: a profile only starts once the student's name is filled in.")) {
+      renderProfiles();
+      return;
+    }
+    if (id) openProfile(id);
+    else { C.profileId = null; blankForm(); rememberOpen(); renderTabs(); update(); renderProfiles(); }
+  });
+  document.getElementById("profileNew").addEventListener("click", () => { if (newStudent()) window.scrollTo(0, 0); });
+  pDone.addEventListener("click", () => {
+    const p = C.profileId && P.load(LS, C.profileId);
+    if (!p) return;
+    p.done = !p.done;
+    p.updated = Date.now();
+    try { P.save(LS, p); C.saveError = null; } catch (e) { C.saveError = e; }
+    renderProfiles();
+  });
+  pDelete.addEventListener("click", () => {
+    const p = C.profileId && P.load(LS, C.profileId);
+    if (!p || !window.confirm(`Delete the profile of ${p.name}?\n\nThis can't be undone (unless it is in a backup file you exported).`)) return;
+    P.remove(LS, p.id);
+    C.profileId = null;
+    C.saveError = null;
+    blankForm();
+    rememberOpen();
+    renderTabs();
+    update();
+    renderProfiles();
+  });
+  document.getElementById("authPicks").addEventListener("change", () => {
+    const ids = [...document.querySelectorAll("#authPicks input:checked")].map((cb) => cb.dataset.id).slice(0, 3);
+    storeJson(PICKS_KEY, ids);
+    renderPicks();
+    renderTabs();
+    update();
+  });
+  document.getElementById("profileExport").addEventListener("click", exportBackup);
+  document.getElementById("profileImport").addEventListener("click", () => { pFile.value = ""; pFile.click(); });
+  pFile.addEventListener("change", () => { if (pFile.files[0]) importBackup(pFile.files[0]).catch(fail); });
+  // Another tab saved or deleted a student (this event never fires for this tab's own saves).
+  // If it is a student open here, take the other tab's copy, so neither tab undoes the other.
+  window.addEventListener("storage", (e) => {
+    if (e.key && !e.key.startsWith(P.PREFIX)) return;
+    for (const [code, c] of Object.entries(COUNTRIES)) {
+      if (!c.profileId || (e.key && e.key !== P.PREFIX + c.profileId)) continue;
+      if (!(LS && P.load(LS, c.profileId))) {
+        c.profileId = null;
+        c.note = "That student was deleted in another tab.";
+        blankForm(c);
+        if (code === country) { renderTabs(); update(); }
+      } else if (code === country) openProfile(c.profileId, true);
+      else c.stale = true;   // reloaded when this country is shown again
+    }
+    rememberOpen();
+    renderProfiles();
+  });
 
   // ---- Preview -------------------------------------------------------------
 
@@ -216,7 +541,12 @@
     fitPreview();
 
     const missing = new Set();
-    for (const tt of list()) missingFor(tt, valuesFor(tt)).forEach((m) => missing.add(m));
+    // The authorisation letter covers several students, so its blanks aren't this student's.
+    for (const tt of list()) {
+      const v = valuesFor(tt);
+      if (tt.file !== AUTH && needed(tt, v)) missingFor(tt, v).forEach((m) => missing.add(m));
+    }
+    C.left = missing.size;   // shown in the saved-students list
     status.className = "status" + (missing.size ? " warn" : "");
     status.textContent = (C.edited[t.file] ? "Edited by hand — form changes don't reach this letter until Reset. " : "") +
       (missing.size ? "Still empty: " + [...missing].join(", ") : "All fields filled — ready to download.");
@@ -228,7 +558,8 @@
       const b = document.createElement("button");
       b.type = "button";
       b.setAttribute("role", "tab");
-      b.textContent = `${i + 1}. ${t.title}` + (C.word ? (wordOnly(t) ? " · Word" : " · PDF") : "") + (C.edited[t.file] ? " ✎" : "");
+      b.textContent = `${i + 1}. ${t.title}` + (C.word ? (wordOnly(t) ? " · Word" : " · PDF") : "") +
+        (needed(t) ? "" : " · not needed") + (C.edited[t.file] ? " ✎" : "");
       b.setAttribute("aria-selected", String(i === C.current));
       b.onclick = () => { C.current = i; renderTabs(); renderPreview(); };
       tabs.appendChild(b);
@@ -284,7 +615,7 @@
 
   // Word files: one letter as .docx, several as a .zip of .docx. PDF forms have no Word version.
   async function downloadWord(items) {
-    const word = items.filter(wordOk);
+    const word = items.filter((t) => wordOk(t) && (items.length === 1 || needed(t)));
     if (!word.length) return alert("This one is saved as PDF. Use “Save just this letter as PDF”.");
     if (!confirmMissing(word)) return;
     const student = studentName();
@@ -337,29 +668,32 @@
       catch (e) { status.className = "status warn"; status.textContent = "Could not load the templates: " + e.message; return; }
     }
     if (code !== country) return;   // switched again while loading
+    // First visit to this country since the page opened: reopen the student that was open last time.
+    if (!C.opened) {
+      C.opened = true;
+      const id = loadJson(OPEN_KEY, {})[code];
+      if (id && LS && P.load(LS, id)) return openProfile(id);
+    }
+    // Its student was changed in another tab while this country was in the background.
+    if (C.stale && C.profileId) return openProfile(C.profileId, true);
     renderTabs();
     update();
+    renderProfiles();
   }
 
   for (const [code, c] of Object.entries(COUNTRIES)) {
     const form = c.form;
-    form.addEventListener("input", (e) => { if (STAFF.includes(e.target.name)) saveStaff(); if (code === country) update(); });
-    form.addEventListener("change", () => { if (code === country) update(); });
+    form.addEventListener("input", (e) => {
+      if (STAFF.includes(e.target.name)) saveStaff();
+      if (code === country) { update(); autosave(); }
+    });
+    form.addEventListener("change", () => { if (code === country) { update(); autosave(); } });
     form.addEventListener("submit", (e) => {
       e.preventDefault();
-      printLetters(list().filter(pdfOk), `${studentName()} - ${C.bundle}`);
+      printLetters(list().filter((t) => pdfOk(t) && needed(t)), `${studentName()} - ${C.bundle}`);
     });
     form.querySelector("[data-act=word]").addEventListener("click", () => downloadWord(list()).catch(fail));
-    form.querySelector("[data-act=clear]").addEventListener("click", () => {
-      if (!window.confirm("Clear the form for the next student?")) return;
-      form.reset();
-      c.edited = {};
-      form.elements.date.value = isoDate(new Date());
-      if (code === "ph") restoreStaff();
-      renderTabs();
-      update();
-      window.scrollTo(0, 0);
-    });
+    form.querySelector("[data-act=clear]").addEventListener("click", () => { if (newStudent()) window.scrollTo(0, 0); });
   }
   document.querySelectorAll('input[name="country"]').forEach((r) => r.addEventListener("change", () => setCountry(r.value)));
 
@@ -374,6 +708,7 @@
     const first = !C.edited[t.file];
     C.edited[t.file] = [...page.querySelectorAll(".flow > .p")].map((p) => p.outerHTML);
     if (first) { renderTabs(); resetBtn.disabled = false; }
+    autosave();
   });
   // Re-split the pages once typing in a letter is done (text may have grown past a page).
   page.addEventListener("focusout", () => { const t = list()[C.current]; if (t && C.edited[t.file]) renderPreview(); });
@@ -383,6 +718,7 @@
     delete C.edited[t.file];
     renderTabs();
     renderPreview();
+    autosave();
   });
   document.getElementById("forgetSchool").addEventListener("click", () => {
     const m = /^saved:(\d+)$/.exec(readForm(true).school || "");
@@ -393,6 +729,7 @@
     renderSavedSchools();
     C.form.elements.school.value = "mach1";
     update();
+    autosave();
   });
 
   const today = isoDate(new Date());
@@ -400,5 +737,6 @@
   COUNTRIES.ph.form.elements.date.value = today;
   restoreStaff();
   renderSavedSchools();
+  for (const c of Object.values(COUNTRIES)) c.blank = formState(c);   // an untouched form, to spot unsaved typing
   setCountry(loadJson(COUNTRY_KEY, "za") === "ph" ? "ph" : "za");
 })();

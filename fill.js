@@ -191,7 +191,8 @@
     return Number.isNaN(n) ? String(text || "").trim() : n.toLocaleString("en-US", { maximumFractionDigits: 2 });
   }
 
-  function computePhValues(form) {
+  // batch: the students picked for the authorisation letter, [{ name, passport }] (up to 3).
+  function computePhValues(form, batch = []) {
     const t = (k) => String(form[k] || "").trim();
     const male = form.sSex !== "female";
     const isFather = form.sponsor !== "mother";
@@ -212,7 +213,6 @@
       spPpDate: dmy(form.spPpDate), spAddress: t("spAddress") ? addressLines(form.spAddress).join(", ") : lines.join(", "),
       feeUsd: usd(form.feeUsd), otherUsd: usd(form.otherUsd), livingUsd: usd(form.livingUsd),
       city: t("city"), date: dmy(date), replyBy: dmy(addDays(date, 7)),
-      adminName: t("adminName"), adminPhone: t("adminPhone"), coordName: t("coordName"), coordPhone: t("coordPhone"),
       regNo: t("regNo"), course: t("course"),
       parentEmail: t(isFather ? "fatherEmail" : "motherEmail") || t(isFather ? "motherEmail" : "fatherEmail"),
       // PDF forms only (forms.js)
@@ -220,18 +220,40 @@
       sMiddle: t("sMiddle"), male, sex: male ? "Male" : "Female",
       dob: dmy(form.sDob, "/yyyy"), age: ageOn(form.sDob, date),
       birthPlace: t("sBirthPlace"), civil: form.sCivil || "single", religion: t("sReligion"), health: t("sHealth"),
-      landline: t("landline"), nationalId: t("nationalId"),
+      nationalId: t("nationalId"),
       ppPlace: t("ppPlace"), ppIssue: dmy(form.ppIssue, "/yyyy"), ppExpiry: dmy(form.ppExpiry, "/yyyy"),
       fatherName: t("fatherName"), fatherEmail: t("fatherEmail"), fatherMobile: t("fatherMobile"),
       motherName: t("motherName"), motherEmail: t("motherEmail"), motherMobile: t("motherMobile"),
-      stay: t("stay"), portEntry: t("portEntry"), destAfter: t("destAfter"),
-      phSponsorName: t("phSponsorName"),
       // shortcut: assumes an Indian number when no country code is typed
-      visaContact: /^\+/.test(t("sMobile")) || !t("sMobile") ? t("sMobile") : "+91-" + t("sMobile"), phSponsorContact: t("phSponsorContact"),
+      visaContact: /^\+/.test(t("sMobile")) || !t("sMobile") ? t("sMobile") : "+91-" + t("sMobile"),
       accommodation: form.accommodation === "yes" ? "Yes" : form.accommodation === "no" ? "No" : "",
       joinMonth: start ? MONTHS_LONG[start.m - 1] : "", joinYear: start ? String(start.y).slice(2) : "",
       dateSlash: dmy(date, "/yyyy"),
+      // Old passport declaration (only when an old passport is given)
+      ...Object.fromEntries([1, 2, 3].flatMap((i) => [["oldPp" + i, t("oldPp" + i).toUpperCase()],
+        ["oldPpDate" + i, dmy(form["oldPpDate" + i])], ["oldPpPlace" + i, t("oldPpPlace" + i)]])),
+      // Authorisation letter: the Aerowis person at the Consulate and the students they act for
+      ...authValues(form, batch),
     };
+  }
+
+  const ACTIONS = { both: "submit the visa applications and collect the passports",
+    submit: "submit the visa applications", collect: "collect the passports" };
+
+  function authValues(form, batch) {
+    const t = (k) => String(form[k] || "").trim();
+    const ms = form.authTitle === "Ms";
+    const act = ACTIONS[form.authAct] ? form.authAct : "both";
+    const out = { authFull: t("authName") ? `${ms ? "Ms" : "Mr"} ${t("authName")}` : "", authHim: ms ? "her" : "him",
+      authAadhaar: t("authAadhaar"), authAction: ACTIONS[act],
+      ackEnclosure: act === "submit" ? "" : "; (3) Consulate acknowledgement letter(s)",
+      signName: t("signName"), signTitle: t("signTitle") };
+    [0, 1, 2].forEach((i) => {
+      const s = batch[i] || {};
+      out[`st${i + 1}Name`] = String(s.name || "").trim();
+      out[`st${i + 1}Pp`] = String(s.passport || "").trim().toUpperCase();
+    });
+    return out;
   }
 
   Object.assign(LABELS, {
@@ -239,16 +261,25 @@
     sponsorName: "Sponsor's name (father/mother)", spAge: "Sponsor's age", spPassport: "Sponsor's passport no.",
     spPpPlace: "Sponsor's passport place of issue", spPpDate: "Sponsor's passport issue date", spAddress: "Home address",
     feeUsd: "Course fee (USD)", otherUsd: "Other expenses (USD)", livingUsd: "Living expenses (USD)",
-    city: "City (where signed)", date: "Date", replyBy: "Date", adminName: "Admin name", adminPhone: "Admin phone",
-    coordName: "Coordinator name", coordPhone: "Coordinator phone", regNo: "Aerowis reg. no.", course: "Course",
+    city: "City (where signed)", date: "Date", replyBy: "Date", regNo: "Aerowis reg. no.", course: "Course",
     parentEmail: "Parent's email",
+    oldPp1: "Old passport no.", oldPpDate1: "Old passport issue date", oldPpPlace1: "Old passport place of issue",
+    oldPp2: "2nd old passport no.", oldPpDate2: "2nd old passport issue date", oldPpPlace2: "2nd old passport place of issue",
+    oldPp3: "3rd old passport no.", oldPpDate3: "3rd old passport issue date", oldPpPlace3: "3rd old passport place of issue",
+    st1Name: "Students for the authorisation letter", st1Pp: "Picked student's passport no.",
+    st2Pp: "Picked student's passport no.", st3Pp: "Picked student's passport no.",
+    authFull: "Authorised person's name", authAadhaar: "Authorised person's Aadhaar no.",
+    signName: "Signatory name", signTitle: "Signatory designation",
   });
 
   // ---- Filling the .docx -------------------------------------------------
 
   const PART_RE = /^word\/(document|header\d+|footer\d+)\.xml$/;
   // sa2/sa3 are legitimately empty for Worcester; siblings may be none.
-  const OPTIONAL = new Set(["siblingClause", "sa2", "sa3"]);
+  // oldPp2/3 and st2/3Name: their whole line is left out when empty; ackEnclosure only when collecting.
+  const OPTIONAL = new Set(["siblingClause", "sa2", "sa3", "oldPp2", "oldPp3", "st2Name", "st3Name", "ackEnclosure"]);
+  // A paragraph starting with {{?key}} is removed when that value is empty (see build_templates.py "cond").
+  const COND_P = /<w:p\b[^>]*>(?:(?!<\/w:p>)[\s\S])*?\{\{\?(\w+)\}\}[\s\S]*?<\/w:p>/g;
 
   function escapeXml(s) {
     return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -257,6 +288,7 @@
   // Placeholders sit whole inside one <w:t>, so a newline in a value can
   // close the text, add a line break and reopen it.
   function fillXml(xml, values, missing) {
+    xml = xml.replace(COND_P, (p, key) => (values[key] == null || values[key] === "" ? "" : p.replace(/\{\{\?\w+\}\}/g, "")));
     return xml.replace(/\{\{(\w+)\}\}/g, (_, key) => {
       const v = values[key];
       if (v == null || v === "") {

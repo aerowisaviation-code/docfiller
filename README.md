@@ -18,7 +18,7 @@ and amounts in words (Indian format, e.g. `45,00,000/- (Forty Five Lakh Only)`).
 letters as A4 PDF with the original Word layout (margins, alignment, lists, footer). Pages break
 between paragraphs.
 
-Everything runs in your browser. Student details are not saved or sent anywhere.
+Everything runs in your browser. Student details are saved only in that browser (see Student profiles) and never sent anywhere.
 
 ## Using it
 
@@ -30,39 +30,64 @@ Fill the form, check the live preview (blue = filled, red = still empty), then p
 **Save just this letter as PDF**. The browser's print window opens: choose **Save as PDF**
 as the destination (Safari on a Mac: **PDF ▾ → Save as PDF**, bottom left). The file name
 is filled in with the student's name. For Word files instead, use **Word (.zip)** (all 5 letters)
-or **…as Word** (the letter on screen). Press **Clear** before the next student.
+or **…as Word** (the letter on screen). Press **New student** (or **Clear**) before the next student; the current one stays saved.
 
 To change a letter's wording for one student, click into the preview and type. The change goes into
 the PDF (not the Word files), and that letter stops following the form until you press **Reset this letter**.
 
 ## Philippines
 
-Fills 8 documents from one form: Consulate appointment email, Visa application form, Covering
+Fills up to 10 documents from one form: Consulate appointment email, Visa application form, Covering
 letter, Affidavit of financial support, ROYHLE registration form, Appointment checklist, Joining
-letter, Joining letter email.
+letter, Joining letter email, and when needed the Old passport declaration and the Authorisation letter.
 
 Each document comes out in one format only:
 - **Save the 5 PDF documents** (one PDF): Visa application form, Covering letter, Registration form,
   Appointment checklist, Joining letter.
-- **The 3 Word documents (.zip)**: Consulate appointment email, Financial support, Joining letter email.
+- **Word documents (.zip)**: Consulate appointment email, Financial support, Joining letter email,
+  plus the two letters below when they are needed.
 
 The tabs show which is which. You can type over the PDF letters in the preview (like South Africa);
 the Word ones are edited in Word after download.
 
 - The visa and registration forms are PDFs without fillable boxes. The page shows each page as a
-  picture and types the answers on top, in CAPITALS (emails stay as typed). Their answers come from the form only.
-- The visa form follows the reference sample (T03): single entry; occupation N/A; purpose "Others",
-  "Pilot training student"; contact no. with +91-; dates as dd/mm/yyyy; National ID, Others and the
-  fixed list of extra documents ticked; all Yes/No questions "No" except "sponsor in the Philippines"
-  (Yes, name "Self" by default); date and signature on page 2 left for the student. Registration: CPL, self-sponsored,
-  introduced by a consultancy ("Aerowis Aviation").
-- The Aerowis staff details (admin and coordinator names and phones) are remembered in that
-  browser and stay after **Clear**.
+  picture and types the student's answers on top, in CAPITALS (emails stay as typed). The fixed answers
+  (occupation STUDENT PILOT TRAINING, ROYHLE's address, 59 days, Manila, the document ticks, every Yes/No,
+  sponsor N/A; CPL, IR and MEL, landline N/A, introduced by AEROWIS AVIATION LLP) are already printed on
+  the form pictures in `originals/ph/`. Date and signature on page 2 of the visa form are left for the student.
+- **Old passport declaration**: only included when "Old passport 1" is filled in. Old passports 2 and 3
+  are optional; an empty one is left out of the letter.
+- **Authorisation letter** (for the Aerowis person who goes to the Consulate): tick up to 3 saved
+  Philippines students; their names and passport numbers go into the letter (unused lines are left out).
+  Choose submit, collect, or both; enclosure (3) is added only when collecting. The authorised person and
+  the signatory are remembered in that browser and stay after **Clear**. The letter is not counted in a
+  student's "still empty" list.
 - The Philippines files (~6 MB) load the first time you switch to it.
 
 To change a Philippines template, edit it in `originals/ph/` (fields are yellow-highlighted
 `[Labels]`, mapped in `PH_FIELDS` / `PH_SPECS` in `tools/build_templates.py`) and rebuild.
 Answer positions on the two PDF forms are in `forms.js`.
+
+## Student profiles
+
+Each student is saved as a profile, so you can fill in what you have now and the rest later.
+
+- **Saving is automatic.** As soon as the student's name is typed, the profile is saved, and every
+  change after that (form boxes and typed-over letter text) is saved straight away. The box under the
+  list says when it was last saved. If it ever turns red ("Not saved!"), export a backup.
+- **Saved students** lists the profiles of the country you are on, with how many details are still
+  empty. Pick one to carry on with it. The page reopens the student you had open last time.
+- **Mark as done** moves a finished student to the *Finished* group (still there to reopen).
+  **Delete** removes a profile for good.
+- **Not saved in a profile:** the letter date (it is always today when you open a student, while
+  the "Leave blank" tick stays as you left it) and the authorisation-letter details (those belong to the browser).
+- **Where they are kept:** in that browser on that computer only. A colleague on another computer
+  won't see them.
+  **Export backup** downloads every saved student (plus saved schools and the authorisation-letter details) as one
+  file; **Import backup** adds them in another browser or after a reset. Importing never deletes:
+  a student already there is only replaced by a newer copy.
+- **Back up regularly.** Clearing the browser's history/site data deletes the profiles. Safari on a
+  Mac may also clear a website's storage if it isn't opened for about a week.
 
 ## Built-in choices (South Africa)
 
@@ -108,6 +133,7 @@ templates. Edit it in `originals/` and rebuild.
 | `index.html`, `app.js` | The page: form, preview, downloads |
 | `fill.js` | Wording rules, amounts in words, filling the templates |
 | `forms.js` | Where the answers go on the two Philippines PDF forms |
+| `profiles.js` | Saving, checking and backing up student profiles (browser storage) |
 | `render.js` | Lays a filled letter out as pages like Word does, for the preview and the PDF |
 | `templates/`, `templates.js`, `templates-ph.js` | Generated templates (don't edit by hand) |
 | `originals/` | Your original templates (South Africa: red text; `ph/`: yellow `[Labels]` and the 2 PDFs) |

@@ -151,7 +151,7 @@ function bundle(file) {
 test("templates.js and templates-ph.js match templates/", () => {
   const za = bundle("templates.js"), ph = bundle("templates-ph.js");
   assert.strictEqual(za.length, 5);
-  assert.strictEqual(ph.length, 8);
+  assert.strictEqual(ph.length, 10);
   for (const t of za) {
     assert.strictEqual(t.data, fs.readFileSync(path.join(ROOT, "templates", t.file + ".docx")).toString("base64"));
   }
@@ -172,14 +172,17 @@ const PH = {
   sponsor: "father", spAge: "52", spPassport: "p7654321", spPpPlace: "Kochi", spPpDate: "2020-05-04", city: "Kochi",
   regNo: "AER-0042", course: "Commercial Pilot Licence (CPL) – Package A", batchStart: "2027-02-01",
   feeUsd: "45000", otherUsd: "3000", livingUsd: "5000", date: "2026-12-05",
-  adminName: "Anu", adminPhone: "9000000010", coordName: "Binu", coordPhone: "9000000011",
+  oldPp1: "j1111111", oldPpDate1: "2012-06-01", oldPpPlace1: "Cochin",
+  authTitle: "Ms", authName: "Anu Thomas", authAadhaar: "1234 5678 9012", authAct: "both",
+  signName: "Binu Mathew", signTitle: "Head of Administration",
 };
-const PH_FILES = ["T01_Appointment_Email", "T04_Covering_Letter", "T05_Financial_Support", "T08_Appointment_Checklist",
-  "T11_Joining_Letter", "T12_Joining_Letter_Email"];
+const BATCH = [{ name: "Arjun K Nair", passport: "z1234567" }, { name: "Diya Menon", passport: "x7654321" }];
+// Every Word template in the bundle, so a new or renamed one can't slip past these checks.
+const PH_FILES = bundle("templates-ph.js").filter((t) => !t.pages).map((t) => t.file);
 
-async function fillPh(file, form) {
+async function fillPh(file, form, batch = BATCH) {
   const bytes = fs.readFileSync(path.join(ROOT, "templates", "ph", file + ".docx"));
-  const { data, missing } = await F.fillDocx(JSZip, bytes, F.computePhValues(form));
+  const { data, missing } = await F.fillDocx(JSZip, bytes, F.computePhValues(form, batch));
   const zip = await JSZip.loadAsync(data);
   let text = "";
   for (const name of Object.keys(zip.files).filter((n) => F.PART_RE.test(n)).sort()) {
@@ -194,23 +197,47 @@ for (const file of PH_FILES) {
     const { text, missing } = await fillPh(file, PH);
     assert.deepStrictEqual(missing, []);
     assert.ok(!text.includes("{{") && !/\[[A-Z][^\]]*\]/.test(text), text.match(/\{\{\w+\}\}|\[[A-Z][^\]]*\]/g));
-    assert.ok(!/yellow field|Template note/.test(text), "admin notes removed");
+    assert.ok(!/yellow field|Template note|Drafted by the|Sent by the Admin/.test(text), "admin notes removed");
   });
 }
 
 test("philippines wording", async () => {
-  const c = (await fillPh("T04_Covering_Letter", PH)).text;
+  const c = (await fillPh("T03_Covering_Letter", PH)).text;
   assert.ok(c.includes("I am Mr Arjun K Nair, a citizen of India, holding Indian Passport Number Z1234567."));
   assert.ok(c.includes("commence on 01-Feb-2027.") && c.includes("Date: 05-Dec-2026"));
-  const f = (await fillPh("T05_Financial_Support", Object.assign({}, PH, { sSex: "female", sponsor: "mother" }))).text;
+  const f = (await fillPh("T04_Financial_Support", Object.assign({}, PH, { sSex: "female", sponsor: "mother" }))).text;
   assert.ok(f.includes("I, Lekha Nair, aged 52 years, mother of Ms Arjun K Nair, residing at Thekkethil House, Kakkanad,"));
   assert.ok(f.includes("issued at Kochi on 04-May-2020.") && f.includes("my daughter during her entire training"));
   assert.ok(f.includes("Course fees: USD 45,000") && f.includes("Living expenses / pocket money: USD 5,000"));
-  const j = (await fillPh("T12_Joining_Letter_Email", PH)).text;
+  const j = (await fillPh("T08_Joining_Letter_Email", PH)).text;
   assert.ok(j.includes("CC: lekha@example.com, ceo@aerowis.com") === false && j.includes("CC: ravi@example.com, ceo@aerowis.com"));
-  assert.ok(j.includes("by 12-Dec-2026") && j.includes("Dear Arjun,"));
-  const l = (await fillPh("T11_Joining_Letter", PH)).text;
-  assert.ok(l.includes("Anu · 9000000010") && l.includes("Binu · 9000000011") && l.includes("USD 45,000"));
+  assert.ok(j.includes("by 12-Dec-2026") && j.includes("Dear Arjun,") && j.includes("₹10,000"));
+  const l = (await fillPh("T07_Joining_Letter", PH)).text;
+  assert.ok(l.includes("AER-0042") && l.includes("01-Feb-2027") && l.includes("As per the signed quotation"));
+});
+
+test("old passport declaration lists only the passports given", async () => {
+  const one = (await fillPh("T10_Old_Passport_Declaration", PH)).text;
+  assert.ok(one.includes("Passport Number J1111111, issued on 01-Jun-2012 at Cochin"));
+  assert.ok(!one.includes("2.") && !one.includes("3."), "unused lines are left out");
+  const two = await fillPh("T10_Old_Passport_Declaration",
+    Object.assign({}, PH, { oldPp2: "k2222222", oldPpDate2: "2016-01-02", oldPpPlace2: "Kochi" }));
+  assert.ok(two.text.includes("Passport Number K2222222, issued on 02-Jan-2016 at Kochi") && !two.text.includes("3."));
+  assert.deepStrictEqual(two.missing, []);
+  // a 2nd passport number without its date is reported
+  const half = await fillPh("T10_Old_Passport_Declaration", Object.assign({}, PH, { oldPp2: "k2" }));
+  assert.deepStrictEqual(half.missing.sort(), ["2nd old passport issue date", "2nd old passport place of issue"]);
+});
+
+test("authorisation letter: picked students, submit or collect", async () => {
+  const both = (await fillPh("T11_Authorisation_Letter", PH)).text;
+  assert.ok(both.includes("We hereby authorise Ms Anu Thomas, holding Aadhaar No. 1234 5678 9012, to submit the visa applications and collect the passports"));
+  assert.ok(both.includes("Arjun K Nair – Passport No. Z1234567") && both.includes("Diya Menon – Passport No. X7654321"));
+  assert.ok(!both.includes("3.") && both.includes("allow her to act") && both.includes("; (3) Consulate acknowledgement letter(s)"));
+  assert.ok(both.includes("Binu Mathew") && both.includes("Head of Administration"));
+  const submit = (await fillPh("T11_Authorisation_Letter", Object.assign({}, PH, { authAct: "submit", authTitle: "Mr" }), BATCH.slice(0, 1))).text;
+  assert.ok(submit.includes("to submit the visa applications of the following") && submit.includes("allow him to act"));
+  assert.ok(!submit.includes("(3)") && !submit.includes("Diya") && !submit.includes("2."));
 });
 
 test("pdf forms report what is missing", () => {
@@ -219,6 +246,6 @@ test("pdf forms report what is missing", () => {
   const v = F.computePhValues(PH);
   assert.strictEqual(v.dob, "09/03/2005");
   assert.strictEqual(v.age, "21");
-  assert.deepStrictEqual(forms.missing(visa, v).sort(), ["Length of stay", "National ID no.", "Port of entry"]);
-  assert.deepStrictEqual(forms.missing({ file: "T07_Registration_Form" }, v), ["Stay in ROYHLE accommodation"]);
+  assert.deepStrictEqual(forms.missing(visa, v), ["National ID no."]);
+  assert.deepStrictEqual(forms.missing({ file: "T05_Registration_Form" }, v), ["Stay in ROYHLE accommodation"]);
 });

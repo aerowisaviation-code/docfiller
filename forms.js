@@ -5,8 +5,9 @@
   "use strict";
 
   // Answers are typed in capitals (the visa form asks for block letters); emails stay as typed.
+  // The new form pages already carry the fixed answers (single entry, occupation, purpose,
+  // 59 days, Manila, document ticks and list, every Yes/No); only the student's own details go on top.
   const VISA = [
-    { tick: [37.4, 50.5], on: () => true },                                   // single entry
     { x: 36, y: 143, k: "surname", w: 200, need: "Surname" },
     { x: 242, y: 143, k: "givenNames", w: 245, need: "First name" },
     { tick: [44.2, 162], on: (v) => v.male }, { tick: [80.7, 161.8], on: (v) => !v.male },
@@ -18,7 +19,6 @@
     { tick: [286, 192.9], on: (v) => v.civil === "separated" }, { tick: [286, 202.8], on: (v) => v.civil === "married" },
     { x: 36, y: 231, k: "visaContact", w: 240, need: "Student mobile" },
     { x: 36, y: 258, k: "address", w: 520, need: "Home address" },
-    { x: 36, y: 288, text: "N/A", w: 150 }, { x: 197, y: 288, text: "N/A", w: 360 },
     { x: 36, y: 318, k: "fatherName", w: 245, need: "Father's name" },
     { x: 287, y: 318, k: "motherName", w: 270, need: "Mother's name" },
     { x: 36, y: 350, text: "N/A", w: 300 },
@@ -26,23 +26,11 @@
     { x: 169, y: 387, k: "ppPlace", w: 108, need: "Passport place of issue" },
     { x: 282, y: 387, k: "ppIssue", w: 145, need: "Passport issue date" },
     { x: 434, y: 387, k: "ppExpiry", w: 125, need: "Passport expiry date" },
-    { tick: [285, 397.9], on: () => true }, { x: 36, y: 425, text: "Pilot training student", w: 380 },
-    { x: 424, y: 425, k: "stay", w: 135, need: "Length of stay" },
-    { x: 36, y: 452, k: "portEntry", w: 150, need: "Port of entry" },
     { x: 191, y: 452, k: "nationalId", w: 115, need: "National ID no." },
-    { x: 313, y: 452, k: "destAfter", w: 245 },
-    { tick: [44.5, 474.9], on: () => true }, { tick: [195.7, 475], on: () => true },    // passport, proof of funds
-    { tick: [334.6, 475], on: () => true }, { tick: [433.5, 474.3], on: () => true },   // invitation, air ticket
-    { tick: [44.5, 484.5], on: (v) => !!v.nationalId }, { tick: [195.7, 484.5], on: () => true }, // national ID, others
-    { x: 34, y: 503, text: "DFA apostille, SEC certificate of ROYHLE Aviation Academy, BI accreditation of ROYHLE, CAAP ATOC of ROYHLE,", w: 530 },
-    { x: 34, y: 511, k: "otherDocs", w: 530 },
-    // Yes / No questions: only "sponsor in the Philippines" can be Yes (when a name is given).
-    ...[551.5, 573.5, 611.5, 650, 688.5, 726.5, 760, 782.5].map((y, i) => ({
-      tick: [563, y], on: (v) => i !== 1 || !v.phSponsorName })),
-    { tick: [534, 573.5], on: (v) => !!v.phSponsorName },
-    { x: 80, y: 594, k: "phSponsorName", w: 160 }, { x: 300, y: 594, k: "phSponsorContact", w: 110 },
   ];
 
+  // Landline N/A, the CPL / IR / MEL, self-sponsored and consultancy ticks and
+  // "AEROWIS AVIATION LLP" are printed on the new page.
   const REGISTRATION = [
     { x: 164, y: 186, k: "sFirst", w: 120, center: true, need: "First name" },
     { x: 295, y: 186, k: "sMiddle", w: 110, center: true },
@@ -50,7 +38,6 @@
     { x: 172, y: 218, k: "addr1", w: 340, need: "Home address" },
     { x: 175, y: 239, k: "addr2", w: 340 }, { x: 175, y: 260, k: "addr3", w: 340 },
     { x: 141, y: 280, k: "sMobile", w: 136, need: "Student mobile" },
-    { x: 368, y: 280, k: "landline", w: 135 },
     { x: 106, y: 301, k: "sEmail", w: 131, raw: true, need: "Student email" },
     { x: 262, y: 301, k: "sex", w: 50 },
     { x: 398, y: 301, k: "civilText", w: 105 },
@@ -63,10 +50,6 @@
     { x: 396, y: 405, k: "joinMonth", w: 80, need: "Batch start date" },
     { x: 495, y: 405, k: "joinYear", w: 16 },
     { x: 206, y: 425, k: "ppExpiry", w: 62, need: "Passport expiry date" },
-    { tick: [157, 477], on: () => true },                                       // CPL
-    { tick: [193.1, 519.1], on: () => true },                                   // self sponsored
-    { tick: [407.7, 560.4], on: () => true },                                   // consultancy
-    { x: 310, y: 592, text: "Aerowis Aviation", w: 160 },
     { x: 330, y: 613, k: "accommodation", w: 125, need: "Stay in ROYHLE accommodation" },
     { x: 158, y: 654, k: "fatherName", w: 70, need: "Father's name" },
     { x: 270, y: 654, k: "fatherEmail", w: 88, raw: true },
@@ -79,7 +62,7 @@
     { x: 425, y: 706, k: "city", w: 85 },
   ];
 
-  const FIELDS = { T02_Visa_Application_Form: VISA, T07_Registration_Form: REGISTRATION };
+  const FIELDS = { T02_Visa_Application_Form: VISA, T05_Registration_Form: REGISTRATION };
 
   // Up to three lines for the registration form's address, filled in order.
   function addressRows(text, max) {
@@ -95,8 +78,7 @@
   function extra(v) {
     const [addr1, addr2, addr3] = addressRows(v.address, 62);
     const civilText = { single: "Single", married: "Married", widowed: "Widowed", separated: "Legally separated" }[v.civil] || "";
-    const otherDocs = `ID proof of the sponsor, affidavit of financial support of ${v.spRel || "father"}, covering letter`;
-    return Object.assign({}, v, { addr1, addr2, addr3, civilText, otherDocs });
+    return Object.assign({}, v, { addr1, addr2, addr3, civilText });
   }
 
   const textOf = (f, v) => f.text != null ? f.text : String(v[f.k] == null ? "" : v[f.k]);

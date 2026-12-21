@@ -96,19 +96,49 @@
   .sheet .ans.tick { transform: translate(-50%, -50%); font-weight: bold; overflow: visible; }
   .sheet .ans mark.miss { font-size: inherit; padding: 0 2px; }
   .sheet .tr table { margin: 0; }
+  /* Student profiles */
+  .left { min-width: 0; }
+  .profiles { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px 10px; margin-bottom: 14px; }
+  .profiles h2 { margin: 0 0 10px; font-size: 15px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+  .profiles h2 small { text-transform: none; letter-spacing: 0; }
+  .profiles label { margin-bottom: 6px; }
+  .pstatus { margin: 0 0 10px; font-size: 13px; color: var(--muted); }
+  .pstatus.ok { color: #067647; }
+  .pstatus.bad { color: var(--miss-ink); font-weight: 600; }
+  .ptools { display: flex; flex-wrap: wrap; gap: 6px; }
+  .ptools button { padding: 5px 10px; font-size: 13px; }
+  .ptools .spacer { flex: 1; }
+  .picks { display: flex; flex-direction: column; gap: 4px; margin: 4px 0 12px; font-size: 13.5px; }
+  .picks label { display: flex; gap: 8px; align-items: center; margin: 0; font-weight: 500; }
+  .picks .none { color: var(--muted); }
 </style>
 </head>
 <body>
 <header>
   <h1>Visa Letter Filler</h1>
-  <p>Fill in one student, check the preview, save the documents as PDF. Nothing is saved or sent anywhere — it all stays in this browser tab.</p>
+  <p>Fill in one student, check the preview, save the documents as PDF. Student profiles are saved in this browser on this computer only — nothing is sent anywhere.</p>
   <div class="seg country" role="radiogroup" aria-label="Country">
     <label><input type="radio" name="country" value="za" checked><span>South Africa <small>· 5 letters</small></span></label>
-    <label><input type="radio" name="country" value="ph"><span>Philippines <small>· 8 documents</small></span></label>
+    <label><input type="radio" name="country" value="ph"><span>Philippines <small>· 10 documents</small></span></label>
   </div>
 </header>
 
 <main>
+  <div class="left">
+  <section class="profiles" aria-label="Student profiles">
+    <h2>Student profile <small>— saved in this browser</small></h2>
+    <label>Saved students <select id="profileSelect"></select></label>
+    <p class="pstatus" id="profileStatus" role="status"></p>
+    <div class="ptools">
+      <button type="button" id="profileNew">New student</button>
+      <button type="button" id="profileDone">Mark as done</button>
+      <button type="button" id="profileDelete">Delete</button>
+      <span class="spacer"></span>
+      <button type="button" id="profileExport" title="Download all saved students (and saved schools and staff details) as one file">Export backup</button>
+      <button type="button" id="profileImport" title="Add the students from a backup file">Import backup</button>
+      <input type="file" id="profileFile" accept=".json,application/json" hidden>
+    </div>
+  </section>
   <form id="form" autocomplete="off" novalidate>
     <section>
       <h2>Student</h2>
@@ -197,7 +227,7 @@
     <div class="actions">
       <button type="submit" class="primary" id="download">Save all 5 letters as PDF</button>
       <button type="button" id="wordAll" data-act="word" title="All 5 letters as Word files in a .zip">Word (.zip)</button>
-      <button type="button" id="clear" data-act="clear">Clear</button>
+      <button type="button" id="clear" data-act="clear" title="Empty the form for a new student; the current one stays saved">Clear</button>
     </div>
   </form>
 
@@ -231,10 +261,7 @@
         <label>Mobile <input type="tel" name="sMobile"></label>
         <label>Email <input type="email" name="sEmail"></label>
       </div>
-      <div class="row">
-        <label>Landline <small>(optional)</small><input type="tel" name="landline"></label>
-        <label>National ID no. <small>(Aadhaar)</small><input type="text" name="nationalId"></label>
-      </div>
+      <label>National ID no. <small>(Aadhaar)</small><input type="text" name="nationalId"></label>
       <label>Home address <small>(one line with commas, or one part per line)</small><textarea name="address"></textarea></label>
     </section>
 
@@ -247,6 +274,26 @@
       <div class="row">
         <label>Date of issue <input type="date" name="ppIssue"></label>
         <label>Expiry date <input type="date" name="ppExpiry"></label>
+      </div>
+    </section>
+
+    <section>
+      <h2>Old passports <small style="text-transform:none;letter-spacing:0">— only if an original old passport can't be handed over</small></h2>
+      <p class="note" style="margin-top:0">Filling in old passport 1 adds the <b>Old Passport Declaration</b> to this student's documents.</p>
+      <div class="row three">
+        <label>Old passport 1 no. <input type="text" name="oldPp1"></label>
+        <label>Issued on <input type="date" name="oldPpDate1"></label>
+        <label>Place of issue <input type="text" name="oldPpPlace1"></label>
+      </div>
+      <div class="row three">
+        <label>Old passport 2 no. <small>(optional)</small><input type="text" name="oldPp2"></label>
+        <label>Issued on <input type="date" name="oldPpDate2"></label>
+        <label>Place of issue <input type="text" name="oldPpPlace2"></label>
+      </div>
+      <div class="row three">
+        <label>Old passport 3 no. <small>(optional)</small><input type="text" name="oldPp3"></label>
+        <label>Issued on <input type="date" name="oldPpDate3"></label>
+        <label>Place of issue <input type="text" name="oldPpPlace3"></label>
       </div>
     </section>
 
@@ -295,20 +342,11 @@
         <label>Other expenses (USD) <input type="text" name="otherUsd" inputmode="decimal"></label>
         <label>Living / pocket money (USD) <input type="text" name="livingUsd" inputmode="decimal"></label>
       </div>
-      <div class="row three">
-        <label>Length of stay <input type="text" name="stay" value="14 months"></label>
-        <label>Port of entry <input type="text" name="portEntry" placeholder="e.g. Manila"></label>
-        <label>Destination after <input type="text" name="destAfter" value="N/A"></label>
-      </div>
       <div><label>Will stay in ROYHLE accommodation</label>
         <div class="seg" role="radiogroup">
           <label><input type="radio" name="accommodation" value="yes"><span>Yes</span></label>
           <label><input type="radio" name="accommodation" value="no"><span>No</span></label>
         </div><br></div>
-      <div class="row">
-        <label>Sponsor in the Philippines <small>(visa form, optional)</small><input type="text" name="phSponsorName" value="Self"></label>
-        <label>Their contact no. <input type="text" name="phSponsorContact"></label>
-      </div>
     </section>
 
     <section>
@@ -317,23 +355,33 @@
     </section>
 
     <section>
-      <h2>Aerowis staff <small style="text-transform:none;letter-spacing:0">— saved in this browser</small></h2>
-      <div class="row">
-        <label>Flight Training Admin <input type="text" name="adminName"></label>
-        <label>Admin phone <input type="tel" name="adminPhone"></label>
+      <h2>Authorisation letter <small style="text-transform:none;letter-spacing:0">— for the Aerowis person at the Consulate; saved in this browser</small></h2>
+      <div><label>Students on the letter <small>(tick up to 3 saved students; none ticked = no authorisation letter)</small></label>
+        <div id="authPicks" class="picks"></div></div>
+      <div><label>The authorised person will</label>
+        <div class="seg" role="radiogroup">
+          <label><input type="radio" name="authAct" value="both" checked><span>Submit &amp; collect</span></label>
+          <label><input type="radio" name="authAct" value="submit"><span>Submit</span></label>
+          <label><input type="radio" name="authAct" value="collect"><span>Collect passports</span></label>
+        </div><br></div>
+      <div class="row three">
+        <label>Mr / Ms <select name="authTitle"><option>Mr</option><option>Ms</option></select></label>
+        <label>Authorised person <input type="text" name="authName"></label>
+        <label>Their Aadhaar no. <input type="text" name="authAadhaar"></label>
       </div>
       <div class="row">
-        <label>Flight Training Coordinator <input type="text" name="coordName"></label>
-        <label>Coordinator phone <input type="tel" name="coordPhone"></label>
+        <label>Signed by <input type="text" name="signName"></label>
+        <label>Designation <input type="text" name="signTitle"></label>
       </div>
     </section>
 
     <div class="actions">
-      <button type="submit" class="primary" title="Joining letter, covering letter, visa form, registration form, checklist">Save the 5 PDF documents</button>
-      <button type="button" data-act="word" title="Appointment email, financial support, joining letter email">The 3 Word documents (.zip)</button>
-      <button type="button" data-act="clear">Clear</button>
+      <button type="submit" class="primary" title="Visa form, covering letter, registration form, checklist, joining letter">Save the 5 PDF documents</button>
+      <button type="button" data-act="word" title="Appointment email, financial support, joining letter email, plus the old passport declaration and authorisation letter when they are needed">Word documents (.zip)</button>
+      <button type="button" data-act="clear" title="Empty the form for a new student; the current one stays saved">Clear</button>
     </div>
   </form>
+  </div>
 
   <section class="preview" aria-label="Preview">
     <div class="tabs" id="tabs" role="tablist"></div>
@@ -357,6 +405,7 @@
 <script src="fill.js"></script>
 <script src="render.js"></script>
 <script src="forms.js"></script>
+<script src="profiles.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

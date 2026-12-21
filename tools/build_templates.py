@@ -235,28 +235,46 @@ PH_FIELDS = {
     "[Bank statement of the sponsor for the last 6 months, sealed and signed by the bank]":
         "Bank statement of the sponsor for the last 6 months, sealed and signed by the bank",
     "[Copy of the sponsor's passport]": "Copy of the sponsor's passport",
-    "[Admin Name]": "{{adminName}}", "[Coordinator Name]": "{{coordName}}",
     "[Aerowis Reg. No.]": "{{regNo}}",
     "[ROYHLE Aviation Academy, Philippines]": "ROYHLE Aviation Academy, Philippines",
     "[Commercial Pilot Licence (CPL) \u2013 package / quotation code]": "{{course}}",
-    "[USD amount as per quotation]": "USD {{feeUsd}}",
     "[Parent / Guardian Email]": "{{parentEmail}}",
     "[Partner School]": "ROYHLE Aviation Academy", "[Partner School, Country]": "ROYHLE Aviation Academy, Philippines",
+    # Authorisation letter: the Aerowis person who goes to the Consulate, and who signs
+    "[Mr/Ms Authorised Person Name]": "{{authFull}}", "[Aadhaar Number]": "{{authAadhaar}}",
+    "[submit the visa applications and collect the passports]": "{{authAction}}",
+    "[him/her]": "{{authHim}}", "[Signatory Name]": "{{signName}}", "[Designation]": "{{signTitle}}",
+    "[Consulate acknowledgement letter(s) \u2013 keep only when collecting passports]": "{{ackEnclosure}}",
 }
 
+# "cond": a paragraph holding {{key}} is left out of the letter when that value is empty
+# (fill.js removes paragraphs marked {{?key}}). "replace": plain text to change, e.g. a
+# separator that belongs to an optional part.
 PH_SPECS = {
-    "T01_Appointment_Email": {"title": "Appointment Email", "drop": ["Drafted by the Flight"]},
+    "T01_Appointment_Email": {"title": "Appointment Email", "drop": ["Drafted by the Admin"]},
     "T02_Visa_Application_Form": {"title": "Visa Application Form", "pdf": True},
-    "T04_Covering_Letter": {"title": "Covering Letter", "seq": {"[dd-mmm-yyyy]": ["{{date}}"]}},
-    "T05_Financial_Support": {"title": "Financial Support", "drop": ["Template note"],
+    "T03_Covering_Letter": {"title": "Covering Letter", "seq": {"[dd-mmm-yyyy]": ["{{date}}"]}},
+    "T04_Financial_Support": {"title": "Financial Support", "drop": ["Template note"],
         "seq": {"[dd-mmm-yyyy]": ["{{spPpDate}}", "{{date}}", "{{date}}"],
                 "[Amount]": ["{{otherUsd}}", "{{livingUsd}}"]}},
-    "T07_Registration_Form": {"title": "Registration Form", "pdf": True},
-    "T08_Appointment_Checklist": {"title": "Appointment Checklist", "seq": {"[Phone]": ["{{adminPhone}}"]}},
-    "T11_Joining_Letter": {"title": "Joining Letter",
-        "seq": {"[dd-mmm-yyyy]": ["{{date}}", "{{batchStart}}"], "[Phone]": ["{{adminPhone}}", "{{coordPhone}}"]}},
-    "T12_Joining_Letter_Email": {"title": "Joining Letter Email", "drop": ["Sent by the Flight"],
-        "seq": {"[dd-mmm-yyyy]": ["{{replyBy}}"], "[Phone]": ["{{adminPhone}}"]}},
+    "T05_Registration_Form": {"title": "Registration Form", "pdf": True},
+    "T06_Appointment_Checklist": {"title": "Appointment Checklist"},
+    "T07_Joining_Letter": {"title": "Joining Letter", "seq": {"[dd-mmm-yyyy]": ["{{date}}", "{{batchStart}}"]}},
+    "T08_Joining_Letter_Email": {"title": "Joining Letter Email", "drop": ["Sent by the Admin"],
+        "seq": {"[dd-mmm-yyyy]": ["{{replyBy}}"]}},
+    "T10_Old_Passport_Declaration": {"title": "Old Passport Declaration",
+        "seq": {"[dd-mmm-yyyy]": ["{{date}}", "{{oldPpDate1}}", "{{oldPpDate2}}", "{{oldPpDate3}}"],
+                "[Place of Issue]": ["{{oldPpPlace1}}", "{{oldPpPlace2}}", "{{oldPpPlace3}}"],
+                "[Old Passport Number 1]": ["{{oldPp1}}"], "[Old Passport Number 2]": ["{{oldPp2}}"],
+                "[Old Passport Number 3]": ["{{oldPp3}}"]},
+        "cond": ["oldPp2", "oldPp3"]},
+    "T11_Authorisation_Letter": {"title": "Authorisation Letter",
+        "seq": {"[dd-mmm-yyyy]": ["{{date}}"],
+                "[Student Full Name]": ["{{st1Name}}", "{{st2Name}}", "{{st3Name}}"],
+                "[Passport Number]": ["{{st1Pp}}", "{{st2Pp}}", "{{st3Pp}}"]},
+        "cond": ["st2Name", "st3Name"],
+        # enclosure (3) is only there when collecting passports; its "; (3) " comes with it
+        "replace": {"; (3) ": ""}},
 }
 
 
@@ -269,34 +287,73 @@ def para_text(p):
     return "".join(run_text(r) for r in p.iter(w("r")))
 
 
+def merge_yellow_runs(p):
+    """Google Docs may split one [Label] over several yellow runs: join neighbours into the first."""
+    runs = list(p.iter(w("r")))
+    for a, b in zip(runs, runs[1:]):
+        if (a.getparent() is not None and b.getparent() is a.getparent() and a.getnext() is b
+                and is_yellow(a) and is_yellow(b)):
+            set_run_text(b, run_text(a) + run_text(b))
+            a.getparent().remove(a)
+
+
+def ph_value(name, label, seq):
+    if label in seq:
+        if not seq[label]:
+            sys.exit(f"{name}: more {label} than listed in seq")
+        return seq[label].pop(0)
+    if label in PH_FIELDS:
+        return PH_FIELDS[label]
+    sys.exit(f"{name}: no placeholder for yellow text {label!r}")
+
+
 def build_ph(name, spec):
     zin = zipfile.ZipFile(ROOT / "originals" / "ph" / f"{name}.docx")
     part_names = ["word/document.xml"] + sorted(
         n for n in zin.namelist() if re.match(r"word/(header|footer)\d+\.xml$", n))
     roots = {p: etree.fromstring(zin.read(p)) for p in part_names}
     seq = {k: list(v) for k, v in spec.get("seq", {}).items()}
+    drops = {d: 0 for d in spec.get("drop", [])}
+    replaced = {k: 0 for k in spec.get("replace", {})}
     for root in roots.values():
         for p in list(root.iter(w("p"))):
-            if any(para_text(p).startswith(d) for d in spec.get("drop", [])):
+            hit = [d for d in drops if para_text(p).startswith(d)]
+            if hit:
+                drops[hit[0]] += 1
                 p.getparent().remove(p)
-        for r in root.iter(w("r")):
-            if not is_yellow(r):
                 continue
-            label = run_text(r).strip()
-            if label in seq:
-                if not seq[label]:
-                    sys.exit(f"{name}: more {label} than listed in seq")
-                value = seq[label].pop(0)
-            elif label in PH_FIELDS:
-                value = PH_FIELDS[label]
-            else:
-                sys.exit(f"{name}: no placeholder for yellow text {label!r}")
-            set_run_text(r, new_text(run_text(r), value))
+            merge_yellow_runs(p)
+        for r in root.iter(w("r")):
+            text = run_text(r)
+            if not is_yellow(r):
+                for old, new in spec.get("replace", {}).items():
+                    if old in text:
+                        replaced[old] += 1
+                        set_run_text(r, text.replace(old, new))
+                continue
+            # A yellow run holds one or more [Labels]; anything else in it is kept as typed.
+            parts = re.split(r"(\[[^\]]*\])", text)
+            if not any(re.fullmatch(r"\[[^\]]*\]", x) for x in parts):
+                sys.exit(f"{name}: yellow text without a [Label]: {text!r}")
+            set_run_text(r, "".join(ph_value(name, x, seq) if re.fullmatch(r"\[[^\]]*\]", x) else x for x in parts))
         for h in list(root.iter(w("highlight"))):
             h.getparent().remove(h)
+        # Lines that disappear when their value is empty get a {{?key}} marker in front.
+        for key in spec.get("cond", []):
+            for p in root.iter(w("p")):
+                if "{{" + key + "}}" in para_text(p):
+                    first = next(p.iter(w("t")))
+                    first.text = "{{?" + key + "}}" + (first.text or "")
     left = {k: v for k, v in seq.items() if v}
     if left:
         sys.exit(f"{name}: seq entries not used: {left}")
+    for what, counts in (("drop", drops), ("replace", replaced)):
+        missing = [k for k, n in counts.items() if not n]
+        if missing:
+            sys.exit(f"{name}: {what} text not found: {missing}")
+    for key in spec.get("cond", []):
+        if not any("{{?" + key + "}}" in para_text(p) for root in roots.values() for p in root.iter(w("p"))):
+            sys.exit(f"{name}: cond {key} not found")
     out = ROOT / "templates" / "ph" / f"{name}.docx"
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zout:
         for item in zin.infolist():
