@@ -307,23 +307,26 @@
       </div>
     </details>
 
-    <details class="card" data-optional open>
-      <summary><h2>Old passports <small>— only if an original old passport can't be handed over</small></h2><span class="prog"></span></summary>
-      <p class="note" style="margin-top:0">Filling in an old passport adds the <b>Old Passport Declaration</b> to this student's documents.</p>
+    <details class="card" open>
+      <summary><h2>Old passports</h2><span class="prog"></span></summary>
+      <label class="check"><input type="checkbox" name="hasOldPp"> The student has their physical old passport (or never had one)</label>
+      <div id="oldPpBoxes">
+      <p class="note" style="margin-top:0">Not ticked: the <b>Old Passport Declaration</b> is part of this student's documents. Fill in the passports they can't hand over.</p>
       <div class="row three">
         <label>Old passport 1 no. <input type="text" name="oldPp1"></label>
         <label>Issued on <input type="date" name="oldPpDate1"></label>
         <label>Place of issue <input type="text" name="oldPpPlace1"></label>
       </div>
-      <div class="row three">
+      <div class="row three" data-extra>
         <label>Old passport 2 no. <small>(optional)</small><input type="text" name="oldPp2"></label>
         <label>Issued on <input type="date" name="oldPpDate2"></label>
         <label>Place of issue <input type="text" name="oldPpPlace2"></label>
       </div>
-      <div class="row three">
+      <div class="row three" data-extra>
         <label>Old passport 3 no. <small>(optional)</small><input type="text" name="oldPp3"></label>
         <label>Issued on <input type="date" name="oldPpDate3"></label>
         <label>Place of issue <input type="text" name="oldPpPlace3"></label>
+      </div>
       </div>
     </details>
 
@@ -357,7 +360,7 @@
         <label>Passport date of issue <input type="date" name="spPpDate"></label>
       </div>
       <label>Sponsor's address <small>(leave empty if same as the student's)</small><input type="text" name="spAddress"></label>
-      <label>City where it is signed <small>(also "Place" on the registration form)</small><input type="text" name="city"></label>
+      <label>City where it is signed <small>(on the financial support affidavit)</small><input type="text" name="city"></label>
     </details>
 
     <details class="card" open>
@@ -388,6 +391,7 @@
       <summary><h2>Authorisation letter <small>— for the Aerowis person at the Consulate; saved in this browser</small></h2><span class="prog"></span></summary>
       <div><label>Students on the letter <small>(tick up to 3 saved students; none ticked = no authorisation letter)</small></label>
         <div id="authPicks" class="picks"></div></div>
+      <p class="note" style="margin-top:0">This letter covers several students, so it isn't part of one student's PDF. Open its tab and press <b>Save just this letter as PDF</b>.</p>
       <div><label>The authorised person will</label>
         <div class="seg" role="radiogroup">
           <label><input type="radio" name="authAct" value="both" checked><span>Submit &amp; collect</span></label>
@@ -406,8 +410,8 @@
     </details>
 
     <div class="actions">
-      <button type="submit" class="primary" title="Visa form, covering letter, registration form, checklist, joining letter">Save the 5 PDF documents</button>
-      <button type="button" data-act="word" title="Appointment email, financial support, joining letter email, plus the old passport declaration and authorisation letter when they are needed">Word documents (.zip)</button>
+      <button type="submit" class="primary" title="Visa form, covering letter, registration form, checklist, joining letter, plus the old passport declaration when it is needed">Save the PDF documents</button>
+      <button type="button" data-act="word" title="Appointment email, financial support, joining letter email">The 3 Word documents (.zip)</button>
       <button type="button" data-act="clear" title="Empty the form for a new student; the current one stays saved">Clear</button>
     </div>
   </form>

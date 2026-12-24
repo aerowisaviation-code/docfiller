@@ -18,19 +18,18 @@
       bundle: "Visa Letters" },
     ph: { form: document.getElementById("formPh"), compute: F.computePhValues, current: 0, edited: {},
       bundle: "Philippines Visa Documents", script: "templates-ph.js",
-      // The boss's format: these come out as Word only, the other 5 as PDF only.
-      word: new Set(["T01_Appointment_Email", "T04_Financial_Support", "T08_Joining_Letter_Email",
-        "T10_Old_Passport_Declaration", "T11_Authorisation_Letter"]) },
+      // The boss's format: these come out as Word only, the others as PDF only.
+      word: new Set(["T01_Appointment_Email", "T04_Financial_Support", "T08_Joining_Letter_Email"]) },
   };
   // South Africa letters can be saved either way; a country with a word list splits them.
   const wordOnly = (t) => !!(COUNTRIES[t.country].word && COUNTRIES[t.country].word.has(t.file));
   const pdfOk = (t) => !wordOnly(t);
   const wordOk = (t) => !t.pages && (!COUNTRIES[t.country].word || wordOnly(t));
-  // Only some students need these: the declaration when an old passport is given,
+  // Only some students need these: the declaration unless they have their physical old passport,
   // the authorisation letter when students are ticked for it.
   const OLD_PP = "T10_Old_Passport_Declaration", AUTH = "T11_Authorisation_Letter";
   function needed(t, values = valuesFor(t)) {
-    if (t.file === OLD_PP) return !!(values.oldRow1 || values.oldRow2 || values.oldRow3);
+    if (t.file === OLD_PP) return values.oldPpNeeded;
     if (t.file === AUTH) return !!values.st1Name;
     return true;
   }
@@ -451,11 +450,14 @@
     update();
     renderProfiles();
   });
-  document.getElementById("authPicks").addEventListener("change", () => {
+  // On "input", and kept from the form: its autosave redraws this list, which would undo the click.
+  document.getElementById("authPicks").addEventListener("input", (e) => {
+    e.stopPropagation();
     const ids = [...document.querySelectorAll("#authPicks input:checked")].map((cb) => cb.dataset.id).slice(0, 3);
     storeJson(PICKS_KEY, ids);
     renderPicks();
-    renderTabs();
+    const again = document.querySelector(`#authPicks [data-id="${e.target.dataset.id}"]`);
+    if (again) again.focus();   // the list was redrawn: keep the keyboard where it was
     update();
   });
   document.getElementById("profileExport").addEventListener("click", exportBackup);
@@ -491,7 +493,7 @@
   function sectionFields(card) {
     // dropdowns always hold a choice, so only typed boxes count
     return [...card.querySelectorAll("input[name], textarea[name]")].filter((el) =>
-      !["radio", "checkbox", "hidden"].includes(el.type) && !el.disabled && !el.closest("[hidden]") &&
+      !["radio", "checkbox", "hidden"].includes(el.type) && !el.disabled && !el.closest("[hidden], [data-extra]") &&
       !/optional|leave empty/i.test((el.closest("label") || {}).textContent || ""));
   }
 
@@ -687,6 +689,7 @@
   }
 
   function update() {
+    if (country === "ph") document.getElementById("oldPpBoxes").hidden = C.form.elements.hasOldPp.checked;
     showProgress();
     renderTabs();   // "not needed" labels follow the form
     if (country === "za") {
@@ -740,7 +743,8 @@
     form.addEventListener("submit", (e) => {
       e.preventDefault();
       const v = list().length ? valuesFor(list()[0]) : {};
-      printLetters(list().filter((t) => pdfOk(t) && needed(t, v)), `${studentName()} - ${C.bundle}`);
+      // The authorisation letter names other students too: it is saved from its own tab only.
+      printLetters(list().filter((t) => pdfOk(t) && t.file !== AUTH && needed(t, v)), `${studentName()} - ${C.bundle}`);
     });
     form.querySelector("[data-act=word]").addEventListener("click", () => downloadWord(list()).catch(fail));
     form.querySelector("[data-act=clear]").addEventListener("click", () => { if (newStudent()) window.scrollTo(0, 0); });
@@ -749,7 +753,7 @@
 
   downloadOne.addEventListener("click", () => {
     const t = list()[C.current];
-    if (t && pdfOk(t)) printLetters([t], `${studentName()} - ${t.title}`);
+    if (t && pdfOk(t)) printLetters([t], t.file === AUTH ? t.title : `${studentName()} - ${t.title}`);
   });
   wordOne.addEventListener("click", () => { const t = list()[C.current]; if (t) downloadWord([t]).catch(fail); });
   window.addEventListener("resize", fitPreview);

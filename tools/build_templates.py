@@ -253,7 +253,9 @@ PH_FIELDS = {
 PH_SPECS = {
     "T01_Appointment_Email": {"title": "Appointment Email", "drop": ["Drafted by the Admin"]},
     "T02_Visa_Application_Form": {"title": "Visa Application Form", "pdf": True},
-    "T03_Covering_Letter": {"title": "Covering Letter", "seq": {"[dd-mmm-yyyy]": ["{{date}}"]}},
+    # The date is written by hand; the no-break spaces at the end leave room for the year.
+    "T03_Covering_Letter": {"title": "Covering Letter", "replace": {"Date: ": "Date : "},
+        "seq": {"[dd-mmm-yyyy]": ["     /      /" + "\u00a0" * 10]}},
     "T04_Financial_Support": {"title": "Financial Support", "drop": ["Template note"],
         "seq": {"[dd-mmm-yyyy]": ["{{spPpDate}}", "{{date}}", "{{date}}"],
                 "[Amount]": ["{{otherUsd}}", "{{livingUsd}}"]}},

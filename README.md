@@ -44,10 +44,10 @@ letter, Affidavit of financial support, ROYHLE registration form, Appointment ch
 letter, Joining letter email, and when needed the Old passport declaration and the Authorisation letter.
 
 Each document comes out in one format only:
-- **Save the 5 PDF documents** (one PDF): Visa application form, Covering letter, Registration form,
-  Appointment checklist, Joining letter.
-- **Word documents (.zip)**: Consulate appointment email, Financial support, Joining letter email,
-  plus the two letters below when they are needed.
+- **Save the PDF documents** (one PDF): Visa application form, Covering letter, Registration form,
+  Appointment checklist, Joining letter, and the Old passport declaration when it is needed.
+- **Authorisation letter** (PDF): from its own tab with **Save just this letter as PDF**, because it names several students.
+- **The 3 Word documents (.zip)**: Consulate appointment email, Financial support, Joining letter email.
 
 The tabs show which is which. You can type over the PDF letters in the preview (like South Africa);
 the Word ones are edited in Word after download.
@@ -56,8 +56,11 @@ the Word ones are edited in Word after download.
   picture and types the student's answers on top, in CAPITALS (emails stay as typed). The fixed answers
   (occupation STUDENT PILOT TRAINING, ROYHLE's address, 59 days, Manila, the document ticks, every Yes/No,
   sponsor N/A; CPL, IR and MEL, landline N/A, introduced by AEROWIS AVIATION LLP) are already printed on
-  the form pictures in `originals/ph/`. Date and signature on page 2 of the visa form are left for the student.
-- **Old passport declaration**: only included when an old passport box is filled in. Old passports 2 and 3
+  the form pictures in `originals/ph/`. On page 2 of the visa form the student's name is typed above the signature line; the student signs under it, and the date is left blank until submission.
+- On the registration form, Date and Place are left blank to write by hand.
+- The covering letter's date is always left blank (`Date :      /      /`) to write by hand.
+- **Old passport declaration**: included unless "The student has their physical old passport (or never had one)"
+  is ticked. Old passports 2 and 3
   are optional; an empty one is left out of the letter, and a date or place without its number is reported.
 - **Authorisation letter** (for the Aerowis person who goes to the Consulate): tick up to 3 saved
   Philippines students (finished ones too, for collecting passports); their names and passport numbers go into the letter (unused lines are left out).

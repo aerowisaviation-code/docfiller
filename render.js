@@ -170,6 +170,8 @@
       }
     }
     let inner = "";
+    const outerClear = ctx.clear;   // a text box inside a paragraph has paragraphs of its own
+    ctx.clear = 0;
     for (const r of runsOf(p)) {
       const html = runText(r);
       if (html) inner += `<span style="${fontCss(readRPr(kid(r, "rPr"), Object.assign({}, st.r)))}">${html}</span>`;
@@ -179,6 +181,8 @@
     const indent = pp.hanging ? -pp.hanging : (pp.firstLine || 0);
     const css = [`${fontCss(Object.assign({}, mark, { b: false, i: false, u: false, vert: null }))}`, `line-height:${lh}`,
       `text-align:${align}`, `padding:${pt(pp.before)} ${pt(pp.right)} ${pt(pp.after)} ${pt(pp.left)}`, `text-indent:${pt(indent)}`];
+    if (ctx.clear) css.push(`min-height:${ctx.clear}px`);
+    ctx.clear = outerClear;
     if (pp.shd) css.push("background:" + pp.shd);
     if (pp.bdr) for (const [side, b] of Object.entries(pp.bdr)) {
       css.push(`border-${side}:${border(b)}`);
@@ -247,7 +251,7 @@
   // ("anchors") are collected in ctx.anchors and placed on the page by renderPages.
   // shortcut: rotation, flips, gradients and theme colours are ignored; add them if a letterhead needs them.
 
-  let ctx = { m: { top: 96, bottom: 96, left: 96, right: 96, header: 48 }, rels: {}, files: {}, anchors: [], paraTop: 0 };
+  let ctx = { m: { top: 96, bottom: 96, left: 96, right: 96, header: 48 }, rels: {}, files: {}, anchors: [], paraTop: 0, clear: 0 };
   const EMU = 9525;  // per CSS px
   const child = (n, name) => n && [...n.children].find((c) => c.localName === name);
   const deep = (n, name) => n && n.getElementsByTagNameNS("*", name)[0];
@@ -366,6 +370,8 @@
     const x = place(child(box, "positionH"), w, f.h), y = place(child(box, "positionV"), h, f.v);
     // Placed from its own paragraph: drawn inside that paragraph (which is position:relative).
     if (["paragraph", "line"].includes((child(box, "positionV") || box).getAttribute("relativeFrom"))) {
+      // "Top and bottom" wrapping: the text after it starts below the picture.
+      if (child(box, "wrapTopAndBottom")) ctx.clear = Math.max(ctx.clear, y - ctx.paraTop + h);
       return `<span style="position:absolute;left:${x - ctx.m.left}px;top:${y - ctx.paraTop}px;width:${w}px;height:${h}px;text-indent:0">${inner}</span>`;
     }
     ctx.anchors.push({ behind: box.getAttribute("behindDoc") === "1",

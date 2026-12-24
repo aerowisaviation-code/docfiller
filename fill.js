@@ -223,8 +223,8 @@
       visaContact: /^\+/.test(t("sMobile")) || !t("sMobile") ? t("sMobile") : "+91-" + t("sMobile"),
       accommodation: form.accommodation === "yes" ? "Yes" : form.accommodation === "no" ? "No" : "",
       joinMonth: start ? MONTHS_LONG[start.m - 1] : "", joinYear: start ? String(start.y).slice(2) : "",
-      dateSlash: dmy(date, "/yyyy"),
-      // Old passport declaration (only when an old passport is given)
+      // Old passport declaration (unless the student has the physical old passport)
+      oldPpNeeded: !form.hasOldPp,
       ...Object.fromEntries([1, 2, 3].flatMap((i) => [["oldPp" + i, t("oldPp" + i).toUpperCase()],
         // the line stays when any of its three boxes is filled, so a forgotten number is reported
         ["oldRow" + i, t("oldPp" + i) || form["oldPpDate" + i] || t("oldPpPlace" + i) ? "1" : ""],

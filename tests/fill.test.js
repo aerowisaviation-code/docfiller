@@ -204,7 +204,8 @@ for (const file of PH_FILES) {
 test("philippines wording", async () => {
   const c = (await fillPh("T03_Covering_Letter", PH)).text;
   assert.ok(c.includes("I am Mr Arjun K Nair, a citizen of India, holding Indian Passport Number Z1234567."));
-  assert.ok(c.includes("commence on 01-Feb-2027.") && c.includes("Date: 05-Dec-2026"));
+  assert.ok(c.includes("commence on 01-Feb-2027."));
+  assert.ok(c.includes("Date :      /      /") && !c.includes("05-Dec-2026"), "date left blank to write by hand");
   const f = (await fillPh("T04_Financial_Support", Object.assign({}, PH, { sSex: "female", sponsor: "mother" }))).text;
   assert.ok(f.includes("I, Lekha Nair, aged 52 years, mother of Ms Arjun K Nair, residing at Thekkethil House, Kakkanad,"));
   assert.ok(f.includes("issued at Kochi on 04-May-2020.") && f.includes("my daughter during her entire training"));
@@ -217,6 +218,8 @@ test("philippines wording", async () => {
 });
 
 test("old passport declaration lists only the passports given", async () => {
+  assert.strictEqual(F.computePhValues(PH).oldPpNeeded, true);
+  assert.strictEqual(F.computePhValues(Object.assign({}, PH, { hasOldPp: true })).oldPpNeeded, false);
   const one = (await fillPh("T10_Old_Passport_Declaration", PH)).text;
   assert.ok(one.includes("Passport Number J1111111, issued on 01-Jun-2012 at Cochin"));
   assert.ok(!one.includes("2.") && !one.includes("3."), "unused lines are left out");
@@ -251,5 +254,10 @@ test("pdf forms report what is missing", () => {
   assert.strictEqual(v.dob, "09/03/2005");
   assert.strictEqual(v.age, "21");
   assert.deepStrictEqual(forms.missing(visa, v), ["National ID no."]);
+  const noDob = F.computePhValues(Object.assign({}, PH, { sDob: "" }));   // both the birth date and the age box
+  assert.deepStrictEqual(forms.missing(visa, noDob).filter((m) => m === "Date of birth").length, 2);
   assert.deepStrictEqual(forms.missing({ file: "T05_Registration_Form" }, v), ["Stay in ROYHLE accommodation"]);
+  const noParents = F.computePhValues(Object.assign({}, PH, { accommodation: "yes", fatherEmail: "", motherMobile: "" }));
+  assert.deepStrictEqual(forms.missing({ file: "T05_Registration_Form" }, noParents), ["Father's email", "Mother's mobile"]);
+  assert.ok(!forms.FIELDS.T05_Registration_Form.some((f) => ["dateSlash", "city"].includes(f.k)), "date and place by hand");
 });

@@ -14,7 +14,7 @@
     { x: 191, y: 166, text: "Indian", w: 145 },
     { x: 345, y: 166, k: "dob", w: 140, need: "Date of birth" },
     { x: 36, y: 187, k: "birthPlace", w: 240, need: "Place of birth" },
-    { x: 58, y: 200, k: "age", w: 60 },
+    { x: 58, y: 200, k: "age", w: 60, need: "Date of birth", show: "Age" },
     { tick: [286, 183.8], on: (v) => v.civil === "single" }, { tick: [336.3, 183.5], on: (v) => v.civil === "widowed" },
     { tick: [286, 192.9], on: (v) => v.civil === "separated" }, { tick: [286, 202.8], on: (v) => v.civil === "married" },
     { x: 36, y: 231, k: "visaContact", w: 240, need: "Student mobile" },
@@ -27,6 +27,8 @@
     { x: 282, y: 387, k: "ppIssue", w: 145, need: "Passport issue date" },
     { x: 434, y: 387, k: "ppExpiry", w: 125, need: "Passport expiry date" },
     { x: 191, y: 452, k: "nationalId", w: 115, need: "National ID no." },
+    // Page 2: the name sits above the applicant's line, leaving room to sign; the date is filled in at submission.
+    { page: 1, x: 389.5, y: 257, k: "sName", w: 200, center: true, need: "First name", show: "Student name" },
   ];
 
   // Landline N/A, the CPL / IR / MEL, self-sponsored and consultancy ticks and
@@ -42,24 +44,23 @@
     { x: 262, y: 301, k: "sex", w: 50 },
     { x: 398, y: 301, k: "civilText", w: 105 },
     { x: 405, y: 322, k: "religion", w: 105, need: "Religion" },
-    { x: 117, y: 343, k: "age", w: 70 },
+    { x: 117, y: 343, k: "age", w: 70, need: "Date of birth", show: "Age" },
     { x: 440, y: 343, k: "dob", w: 72, need: "Date of birth" },
     { x: 174, y: 363, k: "birthPlace", w: 60, need: "Place of birth" },
     { x: 474, y: 363, k: "health", w: 86, need: "Condition of health" },
     { x: 190, y: 405, k: "passport", w: 72, need: "Passport no." },
-    { x: 396, y: 405, k: "joinMonth", w: 80, need: "Batch start date" },
+    { x: 396, y: 405, k: "joinMonth", w: 80, need: "Batch start date", show: "Batch start" },
     { x: 495, y: 405, k: "joinYear", w: 16 },
-    { x: 206, y: 425, k: "ppExpiry", w: 62, need: "Passport expiry date" },
+    { x: 206, y: 425, k: "ppExpiry", w: 62, need: "Passport expiry date", show: "Expiry date" },
     { x: 330, y: 613, k: "accommodation", w: 125, need: "Stay in ROYHLE accommodation" },
     { x: 158, y: 654, k: "fatherName", w: 70, need: "Father's name" },
-    { x: 270, y: 654, k: "fatherEmail", w: 88, raw: true },
-    { x: 434, y: 654, k: "fatherMobile", w: 85 },
+    { x: 270, y: 654, k: "fatherEmail", w: 88, raw: true, need: "Father's email" },
+    { x: 434, y: 654, k: "fatherMobile", w: 85, need: "Father's mobile" },
     { x: 158, y: 675, k: "motherName", w: 70, need: "Mother's name" },
-    { x: 270, y: 675, k: "motherEmail", w: 88, raw: true },
-    { x: 434, y: 675, k: "motherMobile", w: 85 },
-    { x: 177, y: 706, k: "sName", w: 82 },
-    { x: 318, y: 706, k: "dateSlash", w: 76 },
-    { x: 425, y: 706, k: "city", w: 85 },
+    { x: 270, y: 675, k: "motherEmail", w: 88, raw: true, need: "Mother's email" },
+    { x: 434, y: 675, k: "motherMobile", w: 85, need: "Mother's mobile" },
+    { x: 177, y: 706, k: "sName", w: 82, need: "First name", show: "Student name" },
+    // Date and Place are written by hand.
   ];
 
   const FIELDS = { T02_Visa_Application_Form: VISA, T05_Registration_Form: REGISTRATION };
@@ -90,13 +91,13 @@
 
   const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   let canvas;
-  // Font size (px) that fits text into maxW px, from size px down to 60% of it.
+  // Font size (px) that fits text into maxW px, from size px down to 40% of it (small beats cut off).
   function fit(text, size, maxW) {
     canvas = canvas || document.createElement("canvas");
     const c = canvas.getContext("2d");
     c.font = `${size}px Arial, Helvetica, sans-serif`;
     const w = c.measureText(text).width;
-    return w <= maxW ? size : Math.max(size * maxW / w, size * 0.6);
+    return w <= maxW ? size : Math.max(size * maxW / w, size * 0.4);
   }
 
   // Same sheet size as render.js (A4, 1100 px tall); the page picture is scaled to that height.
@@ -119,7 +120,7 @@
         let cls = "ans";
         if (!text) {
           if (!preview || !f.need) continue;
-          text = f.need;
+          text = f.show || f.need;   // show: a box worked out from another one (age)
           cls += " miss";
         } else if (!f.raw && !cls.includes("miss")) text = text.toUpperCase();
         const size = cls.includes("miss") ? 7 * s : fit(text, 9 * s, f.w * s);
