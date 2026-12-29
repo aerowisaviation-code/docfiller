@@ -6,7 +6,8 @@
   const PREFIX = "docfiller.profile.";
   const VERSION = 1;
   // Not part of a profile: staff details belong to the browser, the date is always "today" when reopened.
-  const NOT_SAVED = new Set(["authTitle", "authName", "authAadhaar", "authAct", "signName", "signTitle", "date"]);
+  const NOT_SAVED = new Set(["authTitle", "authName", "authAadhaar", "authAct", "signName", "signTitle",
+    "vfsTitle", "vfsName", "vfsAadhaar", "date"]);
   const MEDIA = "docfiller-media:";
 
   function newId() {

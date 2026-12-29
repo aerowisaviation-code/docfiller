@@ -4,19 +4,31 @@ Pick **South Africa** or **Philippines** at the top. Each has its own form and d
 
 ## South Africa
 
-Fills the 5 South Africa visa letters for a student from one short form:
+Fills the South Africa study visa documents for a student from one form:
 
-1. Sponsorship Letter
-2. Self Affidavit
-3. Affidavit of Support
-4. Financial Support Letter
-5. Covering Letter for Study Visa
+1. Self Affidavit
+2. Support Affidavit
+3. Financial Support Letter
+4. Sponsorship Letter
+5. Study Checklist (Home Affairs / VFS form, PDF only)
+6. VFS Authorisation Letter
+7. One and Same Affidavit (only when a name differs between documents)
+8. Covering Letter
 
-You type about 20 details once. The page works out the rest: his/her, son/daughter,
-Mr/Ms/Mrs, S/O or D/O, wife/husband, sibling wording, the student's address in South Africa
-and amounts in words (Indian format, e.g. `45,00,000/- (Forty Five Lakh Only)`). You get the
-letters as A4 PDF with the original Word layout (margins, alignment, lists, footer). Pages break
-between paragraphs.
+You type the details once. The page works out the rest: his/her, son/daughter, Mr/Ms/Mrs,
+wife/husband, sibling wording, the student's address in South Africa and amounts in words
+(Indian format, e.g. `₹45,00,000/- (Rupees Forty Five Lakh only)`). You get A4 PDFs with the original
+Word layout. Pages break between paragraphs, and the signature block of an affidavit stays together.
+
+- Every date is left blank to write by hand.
+- **Study Checklist:** the ticks and N/A are printed on the form; the page adds the student's name, the
+  initials and surname ("Mishal Sudheer" becomes "M Sudheer"; correct it in the Student section if needed) and the
+  passport number. Signature and date are left for the student.
+- **VFS Authorisation Letter:** the Aerowis staff member's name and Aadhaar number are remembered in that
+  browser and stay after **Clear**.
+- **One and Same Affidavit:** included once the other name is typed; for the student or the sponsor.
+- **Covering Letter list:** the tax invoice line is for Mach1 only, and the last line appears only with the one
+  and same affidavit or the old-passport undertaking tickbox. The numbers adjust.
 
 Everything runs in your browser. Student details are saved only in that browser (see Student profiles) and never sent anywhere.
 
@@ -28,10 +40,10 @@ Everything runs in your browser. Student details are saved only in that browser 
 The form is split into sections that fold open and shut. Each shows how many of its boxes are filled
 (boxes marked optional don't count); only the first unfinished one is open, and the next opens when you
 finish one. Fill the form, check the live preview (blue = filled, red = still empty), then press
-**Save all 5 letters as PDF** (one PDF, each letter starting on a new page) or
+**Save all documents as PDF** (one PDF, each document starting on a new page) or
 **Save just this letter as PDF**. The browser's print window opens: choose **Save as PDF**
 as the destination (Safari on a Mac: **PDF ▾ → Save as PDF**, bottom left). The file name
-is filled in with the student's name. For Word files instead, use **Word (.zip)** (all 5 letters)
+is filled in with the student's name. For Word files instead, use **Word (.zip)** (all the letters)
 or **…as Word** (the letter on screen). Press **+ New student** (or **Clear**) before the next student; the current one stays saved.
 
 To change a letter's wording for one student, click into the preview and type. The change goes into
@@ -84,8 +96,7 @@ Each student is saved as a profile, so you can fill in what you have now and the
   empty. Pick one to carry on with it. The page reopens the student you had open last time.
 - **Mark as done** moves a finished student to the *Finished* group (still there to reopen).
   **Delete** removes a profile for good.
-- **Not saved in a profile:** the letter date (it is always today when you open a student, while
-  the "Leave blank" tick stays as you left it) and the authorisation-letter details (those belong to the browser).
+- **Not saved in a profile:** the Philippines letter date (it is always today when you open a student) and the authorisation-letter details (those belong to the browser).
 - **Where they are kept:** in that browser on that computer only. A colleague on another computer
   won't see them.
   Under **Backup**, **Export backup** downloads every saved student (plus saved schools and the authorisation-letter details) as one
@@ -98,12 +109,9 @@ Each student is saved as a profile, so you can fill in what you have now and the
 
 | Field | Behaviour |
 |---|---|
-| Date | Today's date by default; tick "Leave blank" to keep `    /    /2026` for writing by hand |
-| Footer phone/email | The student's, on all 5 letters |
 | School | Mach1 or Worcester built in. **Other…** asks for name, airfield/town and the student's address in South Africa (where they will stay); after a download it is saved in that browser as its own button (remove it with **Remove this saved school**). Saved schools are per browser, not shared between colleagues. |
 | No siblings | The "and his/her sibling…" part is left out |
-| Business income | "salary" wording becomes "revenue from the business" / "business" |
-| S/O / D/O | Uses the sponsoring parent's name |
+| Business income | "salary" wording becomes "business income" / "business" |
 | Address | Written on one line in the letter body; split into lines (at commas, or as typed) under the signature |
 
 ## Setting up GitHub Pages (once)
@@ -116,20 +124,15 @@ After a minute the page is at `https://<your-username>.github.io/docfiller/`.
 
 ## Changing a template
 
-The original red-text letters are in `originals/`. To change the wording:
+The original documents are in `originals/za` and `originals/ph`. To change the wording:
 
-1. Edit the letter in `originals/` (keep the per-student parts in red).
-2. If you added, removed or moved red parts, update that letter's list in
-   `tools/build_templates.py` (one entry per red part, in order).
-3. Run `npm run build` (needs Python 3 with `lxml`, run as `python`), then `npm test`.
+1. Edit the document there (the per-student parts are yellow-highlighted `[Labels]`).
+2. If you added or renamed a label, map it in `ZA_FIELDS` / `ZA_SPECS` (or `PH_FIELDS` / `PH_SPECS`) in
+   `tools/build_templates.py`. The build stops with a message if a label isn't known.
+3. Run `npm run build` (needs Python 3 with `lxml` and `PyMuPDF`, run as `python`), then `npm test`.
 
-To add a new letter, put it in `originals/` with a number prefix (e.g. `6_Name.docx`),
-add an entry for it in `SPECS` in `tools/build_templates.py`, then rebuild and test. Any
-detail the form doesn't ask for yet also needs a form box (`index.html`) and a value
-(`computeValues` in `fill.js`).
-
-Fixed text such as "Kerala", "2 years" or "Mumbai" is ordinary black text in the
-templates. Edit it in `originals/` and rebuild.
+To add a document, put it in the country's folder, add an entry to its `SPECS`, then rebuild and test. Any
+detail the form doesn't ask for yet also needs a form box (`index.html`) and a value (`fill.js`).
 
 ## Files
 
@@ -137,11 +140,11 @@ templates. Edit it in `originals/` and rebuild.
 |---|---|
 | `index.html`, `app.js` | The page: form, preview, downloads |
 | `fill.js` | Wording rules, amounts in words, filling the templates |
-| `forms.js` | Where the answers go on the two Philippines PDF forms |
+| `forms.js` | Where the answers go on the PDF forms |
 | `profiles.js` | Saving, checking and backing up student profiles (browser storage) |
 | `render.js` | Lays a filled letter out as pages like Word does, for the preview and the PDF |
 | `templates/`, `templates.js`, `templates-ph.js` | Generated templates (don't edit by hand) |
-| `originals/` | Your original templates (South Africa: red text; `ph/`: yellow `[Labels]` and the 2 PDFs) |
+| `originals/` | Your original documents per country (`za/`, `ph/`): yellow `[Labels]`, and the PDF forms |
 | `tools/build_templates.py` | Turns `originals/` into `templates/` |
 | `tests/` | `npm test` fills every letter for sample students and checks the wording |
 | `vendor/jszip.min.js` | [JSZip](https://stuk.github.io/jszip/) 3.10.1 (MIT), for reading the .docx templates |

@@ -10,6 +10,7 @@
     --accent: #1f5fbf; --accent-ink: #fff; --fill: #e6f0ff; --miss: #fde8e8; --miss-ink: #b42318;
   }
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
   header { padding: 18px 24px 8px; }
   header h1 { margin: 0; font-size: 22px; }
@@ -143,7 +144,7 @@
   <ol class="steps"><li>Pick the country and a student (or start a new one)</li><li>Fill in the sections on the left; the letters update on the right</li><li>Save the documents</li></ol>
   <p>Everything is saved by itself, in this browser on this computer only. Nothing is sent anywhere.</p>
   <div class="seg country" role="radiogroup" aria-label="Country">
-    <label><input type="radio" name="country" value="za" checked><span>South Africa <small>· 5 letters</small></span></label>
+    <label><input type="radio" name="country" value="za" checked><span>South Africa <small>· 8 documents</small></span></label>
     <label><input type="radio" name="country" value="ph"><span>Philippines <small>· 10 documents</small></span></label>
   </div>
 </header>
@@ -182,9 +183,10 @@
         <label>Passport no. <input type="text" name="passport" required></label>
       </div>
       <div class="row">
-        <label>Student mobile <small>(footer of every letter)</small><input type="tel" name="sMobile" required></label>
+        <label>Student mobile<input type="tel" name="sMobile" required></label>
         <label>Student email <input type="email" name="sEmail" required></label>
       </div>
+      <label>Initials &amp; surname <small>(optional, for the study checklist — worked out from the name, e.g. M Sudheer)</small><input type="text" name="sInitials"></label>
     </details>
 
     <details class="card" open>
@@ -202,6 +204,7 @@
         <label>Sponsor's age <input type="number" name="pAge" min="18" max="120" required></label>
         <label>Profession <input type="text" name="pProfession" required placeholder="e.g. Engineer"></label>
       </div>
+      <label>Company / business <input type="text" name="company" required></label>
       <div><label>Main income from</label>
         <div class="seg" role="radiogroup">
           <label><input type="radio" name="incomeType" value="salary" checked><span>Salary</span></label>
@@ -247,16 +250,31 @@
     </details>
 
     <details class="card" open>
-      <summary><h2>Date on the letters</h2><span class="prog"></span></summary>
-      <div class="row">
-        <label>Date <input type="date" name="date"></label>
-        <label class="check" style="margin-top:22px"><input type="checkbox" name="dateBlank"> Leave blank (write by hand)</label>
+      <summary><h2>VFS submission <small>— the Aerowis staff member who submits; saved in this browser</small></h2><span class="prog"></span></summary>
+      <div class="row three">
+        <label>Mr / Ms <select name="vfsTitle"><option>Mr</option><option>Ms</option></select></label>
+        <label>Staff member's name <input type="text" name="vfsName"></label>
+        <label>Their Aadhaar no. <input type="text" name="vfsAadhaar"></label>
       </div>
+      <label class="check"><input type="checkbox" name="oldPpUndertaking"> The application includes an undertaking for not handing in an old passport</label>
+    </details>
+
+    <details class="card" data-optional open>
+      <summary><h2>One and same affidavit <small>— only if a name differs between documents</small></h2><span class="prog"></span></summary>
+      <p class="note" style="margin-top:0">Typing the other name adds the <b>One and Same Affidavit</b> to this student's documents and to the covering letter's list.</p>
+      <div><label>Whose name differs</label>
+        <div class="seg" role="radiogroup">
+          <label><input type="radio" name="osWho" value="student" checked><span>Student</span></label>
+          <label><input type="radio" name="osWho" value="sponsor"><span>Sponsor</span></label>
+        </div><br></div>
+      <label>Other name <small>(as in the other document)</small><input type="text" name="osOther"></label>
+      <label id="osAgeBox">Student's age <input type="number" name="osAge" min="1" max="120"></label>
+      <label id="osFatherBox" hidden>Sponsor's father's name <input type="text" name="osFather"></label>
     </details>
 
     <div class="actions">
-      <button type="submit" class="primary" id="download">Save all 5 letters as PDF</button>
-      <button type="button" id="wordAll" data-act="word" title="All 5 letters as Word files in a .zip">Word (.zip)</button>
+      <button type="submit" class="primary" id="download">Save all documents as PDF</button>
+      <button type="button" id="wordAll" data-act="word" title="The letters as Word files in a .zip (the study checklist is PDF only)">Word (.zip)</button>
       <button type="button" id="clear" data-act="clear" title="Empty the form for a new student; the current one stays saved">Clear</button>
     </div>
   </form>

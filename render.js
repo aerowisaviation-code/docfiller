@@ -189,7 +189,10 @@
       if (border(b) !== "none" && num(b, "space")) css.push(`padding-${side}:${num(b, "space")}pt`);
     }
     const brk = kid(pPr, "pageBreakBefore") && val(kid(pPr, "pageBreakBefore")) !== "0" ? " data-break" : "";
-    return `<div class="p"${brk} style="${css.join(";")}">${lbl}${inner || "<br>"}</div>`;
+    // Stays on the page of the next paragraph. Only blocks marked by build_templates.py ("keep") carry both
+    // settings; keepNext alone (headings in the PH joining letter) is ignored, it would add a one-line page.
+    const keep = on(kid(pPr, "keepNext")) && on(kid(pPr, "keepLines")) ? " data-keep" : "";
+    return `<div class="p"${brk}${keep} style="${css.join(";")}">${lbl}${inner || "<br>"}</div>`;
   }
 
   // Runs of a paragraph, leaving out those inside drawings and text boxes (drawn by drawing()).
@@ -432,8 +435,12 @@
       // Empty lines never start a page: trailing ones would make a page with only the footer.
       if (i > starts[starts.length - 1] && (p.hasAttribute("data-break") ||
           box.bottom - origin - top > limit && p.textContent.trim())) {
-        starts.push(i);
-        top = box.top - origin;
+        let first = i;
+        if (!p.hasAttribute("data-break")) {
+          while (first - 1 > starts[starts.length - 1] && flow.children[first - 1].hasAttribute("data-keep")) first--;
+        }
+        starts.push(first);
+        top = flow.children[first].getBoundingClientRect().top - origin;
       }
     });
     return starts;

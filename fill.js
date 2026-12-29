@@ -7,13 +7,13 @@
     mach1: {
       school: "Mach1 Aviation Academy",
       airfield: "Springs",
-      // Split in three so the "th" keeps its superscript in the letter.
-      sa: ["9, 9", "th", " road, Vlakfontein, No-69-IR, Benoni 1501"],
+      address: "9, Ninth Road, Vlakfontein, 69-IR, Benoni 1501",
+      residenceProof: true,   // its covering letter also lists the tax invoice
     },
     worcester: {
       school: "Worcester Flying School",
       airfield: "Worcester",
-      sa: ["Vreugde Avenue 6, Worcester West, 850", "", ""],
+      address: "6 Vreugde Avenue, Worcester West, 6850",
     },
   };
 
@@ -25,8 +25,11 @@
     propCents: "Property (cents)", propPlace: "Property place", propDistrict: "Property district",
     propValue: "Property value", propWords: "Property value", goldSov: "Gold (sovereigns)",
     goldValue: "Gold value", goldWords: "Gold value", incomeValue: "Annual income",
-    incomeWords: "Annual income", footMob: "Mobile no.", footEmail: "Email",
-    school: "School name", airfield: "School town", sa1: "Student's address in SA",
+    incomeWords: "Annual income", company: "Company / business", mobile91: "Student mobile",
+    sNameCap: "Student name", school: "School name", airfield: "School town", saAddress: "Student's address in SA",
+    vfsName: "Aerowis staff member's name", vfsAadhaar: "Aerowis staff member's Aadhaar no.",
+    osName: "Name as in the passport", osOther: "Other name", osAge: "Age (one and same affidavit)",
+    osFather: "Father's name (one and same affidavit)",
   };
 
   // ---- Numbers ---------------------------------------------------------
@@ -99,25 +102,38 @@
       : { value: formatIndian(n), words: amountInWords(n) };
   }
 
+  // shortcut: assumes an Indian number when no country code is typed
+  const withCode = (mobile) => (!mobile || mobile.startsWith("+") ? mobile : "+91 " + mobile);
+
+  // "Mishal Sudheer" -> "M Sudheer". shortcut: takes the last word as the surname; the form has a box to correct it.
+  function initials(name) {
+    const words = name.split(/\s+/).filter(Boolean);
+    return words.map((x, i) => (i < words.length - 1 ? x[0].toUpperCase() : x)).join(" ");
+  }
+
   function computeValues(form) {
     const t = (k) => String(form[k] || "").trim();
     const isSon = form.sGender !== "daughter";
     const isFather = form.sponsor !== "mother";
     const business = form.incomeType === "business";
     const school = form.school === "other"
-      ? { school: t("oSchool"), airfield: t("oTown"), sa: [t("oAddress"), "", ""] }
+      ? { school: t("oSchool"), airfield: t("oTown"), address: t("oAddress") }
       : SCHOOLS[form.school] || SCHOOLS.mach1;
     const his = isSon ? "his" : "her";
     const siblings = t("siblings").split(/,|\band\b|\n/).map((s) => s.trim()).filter(Boolean);
     const lines = addressLines(form.address);
     const prop = amount(form, "propValue"), gold = amount(form, "goldValue"), income = amount(form, "incomeValue");
-    const year = (form.date || "").slice(0, 4) || String(new Date().getFullYear());
+    // One and the same person affidavit: about the student, or the sponsor when their name differs.
+    const osSponsor = form.osWho === "sponsor";
+    const extraDocs = [form.oldPpUndertaking && "undertaking for non-submission of old passport",
+      t("osOther") && "one and same affidavit"].filter(Boolean).join(" and ");
+    const listNumbers = Object.fromEntries([16, 17, 18, 19, 20, 21, 22, 23].map((n) =>
+      ["n" + n, String(school.residenceProof ? n : n - 1)]));   // covering letter: item 15 is Mach1 only
 
     return {
-      date: form.dateBlank || !form.date ? `    /    /${year}` : dmy(form.date, "/yyyy"),
       sName: t("sName"),
       sTitle: isSon ? "Mr" : "Ms",
-      sdo: isSon ? "S/O" : "D/O",
+      sTitleCap: isSon ? "MR" : "MS", sNameCap: t("sName").toUpperCase(),
       child: isSon ? "son" : "daughter",
       childs: isSon ? "son’s" : "daughter’s",
       his, he: isSon ? "he" : "she", He: isSon ? "He" : "She",
@@ -134,19 +150,27 @@
       spouseRel: isFather ? "wife" : "husband",
       siblingClause: siblings.length
         ? ` and ${his} ${siblings.length > 1 ? "siblings" : "sibling"} ${listWithAnd(siblings)}` : "",
-      incomeMain: business ? "revenue from the business" : "salary",
+      famSep: siblings.length ? "," : " and",
+      company: t("company"),
+      incomeMain: business ? "business income" : "salary",
       incomeShort: business ? "business" : "salary",
-      incomeVia: business ? "business as revenue" : "salary",
       address: lines.join(", "),
       addressBlock: lines.join("\n"),
       school: school.school, airfield: school.airfield,
-      sa1: school.sa[0], sa2: school.sa[1], sa3: school.sa[2],
+      saAddress: school.address,
+      residenceProof: school.residenceProof ? "Proof of residence (tax invoice)" : "",
+      extraDocs: cap(extraDocs), ...listNumbers,
       propCents: t("propCents"), propPlace: t("propPlace"), propDistrict: t("propDistrict"),
       propValue: prop.value, propWords: prop.words,
       goldSov: t("goldSov"), goldValue: gold.value, goldWords: gold.words,
       incomeValue: income.value, incomeWords: income.words,
-      // Footer contact is the student's on every letter.
-      footMob: t("sMobile"), footEmail: t("sEmail"),
+      sEmail: t("sEmail"), mobile91: withCode(t("sMobile")),
+      vfsTitle: form.vfsTitle === "Ms" ? "Ms" : "Mr", vfsName: t("vfsName"), vfsAadhaar: t("vfsAadhaar"),
+      osOther: t("osOther"), osName: osSponsor ? t("pName") : t("sName"),
+      osChild: (osSponsor ? isFather : isSon) ? "son" : "daughter",
+      osFather: osSponsor ? t("osFather") : t(isFather ? "pName" : "spName"),
+      osAge: osSponsor ? t("pAge") : t("osAge"),
+      initials: t("sInitials") || initials(t("sName")),   // study checklist
     };
   }
 
@@ -272,9 +296,9 @@
   // ---- Filling the .docx -------------------------------------------------
 
   const PART_RE = /^word\/(document|header\d+|footer\d+)\.xml$/;
-  // sa2/sa3 are legitimately empty for Worcester; siblings may be none.
+  // Siblings may be none; residenceProof and extraDocs drop their line from the covering letter's list.
   // oldRow2/3 and st2/3Name: their whole line is left out when empty; ackEnclosure only when collecting.
-  const OPTIONAL = new Set(["siblingClause", "sa2", "sa3", "oldRow2", "oldRow3", "st2Name", "st3Name", "ackEnclosure"]);
+  const OPTIONAL = new Set(["siblingClause", "residenceProof", "extraDocs", "oldRow2", "oldRow3", "st2Name", "st3Name", "ackEnclosure"]);
   // A paragraph starting with {{?key}} is removed when that value is empty (see build_templates.py "cond").
   const COND_P = /<w:p\b[^>]*>(?:(?!<\/w:p>)[\s\S])*?\{\{\?(\w+)\}\}[\s\S]*?<\/w:p>/g;
 

@@ -28,9 +28,11 @@
   // Only some students need these: the declaration unless they have their physical old passport,
   // the authorisation letter when students are ticked for it.
   const OLD_PP = "T10_Old_Passport_Declaration", AUTH = "T11_Authorisation_Letter";
+  const ONE_SAME = "ZA_T09_One_and_Same_Affidavit";   // only when a name differs between documents
   function needed(t, values = valuesFor(t)) {
     if (t.file === OLD_PP) return values.oldPpNeeded;
     if (t.file === AUTH) return !!values.st1Name;
+    if (t.file === ONE_SAME) return !!values.osOther;
     return true;
   }
   const COUNTRY_KEY = "docfiller.country";
@@ -139,14 +141,17 @@
     update();
   }
 
+  const staffField = (k) => COUNTRIES.za.form.elements[k] || COUNTRIES.ph.form.elements[k];
+
   function restoreStaff() {
     const saved = loadJson(STAFF_KEY, {});
-    for (const k of STAFF) if (saved[k] || !(k === "authTitle" || k === "authAct")) COUNTRIES.ph.form.elements[k].value = saved[k] || "";
+    const choices = ["authTitle", "authAct", "vfsTitle"];   // these keep their default until one is saved
+    for (const k of STAFF) if (saved[k] || !choices.includes(k)) staffField(k).value = saved[k] || "";
   }
 
   function saveStaff() {
     const out = {};
-    for (const k of STAFF) out[k] = COUNTRIES.ph.form.elements[k].value;
+    for (const k of STAFF) out[k] = staffField(k).value;
     storeJson(STAFF_KEY, out);
   }
 
@@ -311,8 +316,8 @@
     c.form.reset();
     c.edited = {};
     c.current = 0;
-    c.form.elements.date.value = isoDate(new Date());
-    if (c === COUNTRIES.ph) restoreStaff();
+    if (c.form.elements.date) c.form.elements.date.value = isoDate(new Date());
+    restoreStaff();
   }
 
   function applyData(data) {
@@ -469,7 +474,8 @@
     // Ticked students and the authorisation-letter details are shared by all tabs.
     if (e.key === PICKS_KEY || e.key === STAFF_KEY) {
       if (e.key === STAFF_KEY) restoreStaff();
-      if (country === "ph") { renderPicks(); renderTabs(); update(); }
+      if (country === "ph") renderPicks();
+      update();
       return;
     }
     if (e.key && !e.key.startsWith(P.PREFIX)) return;
@@ -694,7 +700,9 @@
     renderTabs();   // "not needed" labels follow the form
     if (country === "za") {
       const form = C.form;
-      form.elements.date.disabled = form.elements.dateBlank.checked;
+      const sponsor = form.elements.osWho.value === "sponsor";
+      document.getElementById("osAgeBox").hidden = sponsor;
+      document.getElementById("osFatherBox").hidden = !sponsor;
       const school = readForm(true).school || "";
       document.getElementById("otherSchool").hidden = school !== "other";
       document.getElementById("savedNote").hidden = !school.startsWith("saved:");
@@ -787,7 +795,6 @@
   });
 
   const today = isoDate(new Date());
-  COUNTRIES.za.form.elements.date.value = today;
   COUNTRIES.ph.form.elements.date.value = today;
   restoreStaff();
   renderSavedSchools();

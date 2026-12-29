@@ -7,26 +7,27 @@ const JSZip = require("../vendor/jszip.min.js");
 const F = require("../fill.js");
 
 const ROOT = path.join(__dirname, "..");
-const FILES = ["1_Sponsorship_Letter", "2_Self_Affidavit", "3_Affidavit_of_Support", "4_Financial_Support_Letter",
-  "5_Covering_Letter"];
+// Every Word template in the bundle, so a new or renamed one can't slip past these checks.
+const FILES = bundle("templates.js").filter((t) => !t.pages).map((t) => t.file);
 
 const SON_FATHER = {
   sName: "Arjun Nair", sGender: "son", passport: "z1234567", sMobile: "9000000001", sEmail: "arjun@example.com",
   sponsor: "father", pName: "Ravi Nair", spName: "Lekha Nair", pAge: "52", pProfession: "Engineer",
-  incomeType: "salary",
+  incomeType: "salary", company: "Kerala Builders", vfsTitle: "Ms", vfsName: "Anu Thomas", vfsAadhaar: "1234 5678 9012",
+  osOther: "Arjun R Nair", osAge: "20",
   siblings: "Anand Nair", address: "Thekkethil House, Kakkanad, Ernakulam, Kerala 682030",
   school: "mach1", propCents: "25", propPlace: "Kakkanad", propDistrict: "Ernakulam",
-  propValue: "4500000", goldValue: "12,50,000", goldSov: "40", incomeValue: "1800000", date: "2026-10-23",
+  propValue: "4500000", goldValue: "12,50,000", goldSov: "40", incomeValue: "1800000",
 };
 
 const DAUGHTER_MOTHER = Object.assign({}, SON_FATHER, {
   sName: "Meera Das", sGender: "daughter", sponsor: "mother", pName: "Sudha Das", spName: "Mohan Das",
-  incomeType: "business", siblings: "", school: "worcester", dateBlank: true,
+  incomeType: "business", siblings: "", school: "worcester", osOther: "Meera D",
   address: "Rose Villa\nPattom\nThiruvananthapuram",
 });
 
 async function fillText(file, form) {
-  const bytes = fs.readFileSync(path.join(ROOT, "templates", file + ".docx"));
+  const bytes = fs.readFileSync(path.join(ROOT, "templates", "za", file + ".docx"));
   const { data, missing } = await F.fillDocx(JSZip, bytes, F.computeValues(form));
   const zip = await JSZip.loadAsync(data);
   let text = "";
@@ -54,93 +55,106 @@ test("address splits at commas or lines", () => {
   assert.deepStrictEqual(F.addressLines("A House, B Road\nC"), ["A House, B Road", "C"]);
 });
 
-for (const file of FILES) {
-  test(`${file}: son/father fills every placeholder`, async () => {
-    const { text, missing } = await fillText(file, SON_FATHER);
-    assert.deepStrictEqual(missing, []);
-    assert.ok(!text.includes("{{"), text.match(/\{\{\w+\}\}/g));
-    assert.ok(text.includes("Arjun Nair"));
-    assert.ok(text.includes("Mach1 Aviation Academy"));
-    assert.ok(!/\bher\b|\bshe\b|\bdaughter|Mrs\. Ravi/.test(text), "wrong gender wording");
-    assert.ok(text.includes("9000000001") && text.includes("arjun@example.com"), "student contact in footer");
-    assert.ok(text.includes("23/10/2026"));
-  });
+const WITH_SCHOOL = FILES.filter((f) => !/T07|T09/.test(f));
 
-  test(`${file}: daughter/mother, Worcester, no siblings`, async () => {
-    const { text, missing } = await fillText(file, DAUGHTER_MOTHER);
-    assert.deepStrictEqual(missing, []);
-    assert.ok(!text.includes("{{"));
-    assert.ok(text.includes("Worcester Flying School"));
-    assert.ok(!text.includes("Mach1") && !text.includes("Benoni"));
-    const own = text.replace("containing his signature", "");  // fixed text about the passport officer
-    assert.ok(!/\bhis\b|\bhe\b|\bson\b/.test(own), "wrong gender wording");
-    assert.ok(text.includes("    /    /2026"));
+for (const file of FILES) {
+  test(`${file}: son/father and daughter/mother fill every placeholder`, async () => {
+    const a = await fillText(file, SON_FATHER);
+    assert.deepStrictEqual(a.missing, []);
+    assert.ok(a.text.includes("Arjun Nair"));
+    assert.ok(!/\bher\b|\bshe\b|\bdaughter|Mrs Ravi|Worcester/.test(a.text), "wrong gender or school wording");
+    const b = await fillText(file, DAUGHTER_MOTHER);
+    assert.deepStrictEqual(b.missing, []);
+    assert.ok(!/\bhis\b|\bhe\b|\bson\b|Mach1|Benoni/.test(b.text), "wrong gender or school wording");
+    for (const { text } of [a, b]) {
+      assert.ok(!/\{\{|\[|\]|undefined|Use the same form/.test(text), "nothing of the template is left");
+      assert.ok(/Date:\s+\/\s+\/|Date:\n/.test(text), "date left blank to write by hand");
+    }
   });
 }
 
 test("sponsorship letter wording", async () => {
-  const a = (await fillText("1_Sponsorship_Letter", SON_FATHER)).text;
-  assert.ok(a.includes("I Mr. Ravi Nair, aged 52 years, father of Mr. Arjun Nair, Permanent resident of Thekkethil House, Kakkanad, Ernakulam, Kerala 682030 solemnly"));
-  assert.ok(a.includes("consisting my wife Mrs. Lekha Nair and my son Arjun Nair and his sibling Anand Nair. "));
-  assert.ok(a.includes("Indian Rupees 45,00,000/- (Forty Five Lakh Only)."));
-  assert.ok(a.includes("Rupees 12,50,000/- (Twelve Lakh Fifty Thousand Only) as its"));
-  assert.ok(a.includes("Rupees 18,00,000/- (Eighteen Lakh Only) through my salary annually"));
-  assert.ok(a.includes("in Kakkanad, Ernakulam, Kerala."));
-  assert.ok(a.includes("I am working as an Engineer. My salary is"));
-  assert.ok(a.includes("Ravi Nair (Father)\n\nThekkethil House\nKakkanad\nErnakulam\nKerala 682030"));
-
-  const b = (await fillText("1_Sponsorship_Letter", DAUGHTER_MOTHER)).text;
-  assert.ok(b.includes("consisting my husband Mr. Mohan Das and my daughter Meera Das. "));
-  assert.ok(b.includes("My revenue from the business is the main source"));
-  assert.ok(b.includes("income derived from my business."));
+  const a = (await fillText("ZA_T05_Sponsorship_Letter", SON_FATHER)).text;
+  assert.ok(a.includes("I, Mr Ravi Nair, aged 52 years, father of Mr Arjun Nair, permanent resident of Thekkethil House, Kakkanad, Ernakulam, Kerala 682030, solemnly"));
+  assert.ok(a.includes("my family: my wife Mrs Lekha Nair, my son Arjun Nair and his sibling Anand Nair.\n"));
+  assert.ok(a.includes("I am working as an Engineer at Kerala Builders. My salary is the main source"));
+  assert.ok(a.includes("25 cents of property at Kakkanad, Ernakulam, Kerala, which would fetch more than ₹45,00,000/- (Rupees Forty Five Lakh only)."));
+  assert.ok(a.includes("40 sovereigns") && a.includes("₹12,50,000/- (Rupees Twelve Lakh Fifty Thousand only)"));
+  assert.ok(a.includes("I earn ₹18,00,000/- (Rupees Eighteen Lakh only) a year through my salary."));
+  assert.ok(a.includes("Ravi Nair (Father)\nThekkethil House\nKakkanad\nErnakulam\nKerala 682030"));
+  const b = (await fillText("ZA_T05_Sponsorship_Letter", DAUGHTER_MOTHER)).text;
+  assert.ok(b.includes("my family: my husband Mr Mohan Das and my daughter Meera Das.\n"));
+  assert.ok(b.includes("My business income is the main source") && b.includes("a year through my business."));
 });
 
-test("self affidavit and support letter wording", async () => {
-  const s = (await fillText("2_Self_Affidavit", DAUGHTER_MOTHER)).text;
-  assert.ok(s.includes("I, Ms. Meera Das D/O Mrs. Sudha Das, Rose Villa, Pattom, Thiruvananthapuram have applied in Worcester Flying School, Worcester Airfield"));
-  assert.ok(s.includes("My Passport No. Z1234567"));
-  const a = (await fillText("3_Affidavit_of_Support", SON_FATHER)).text;
-  assert.ok(a.includes("during his stay at 9, 9th road, Vlakfontein, No-69-IR, Benoni 1501, SOUTH AFRICA."));
-  const w = (await fillText("3_Affidavit_of_Support", DAUGHTER_MOTHER)).text;
-  assert.ok(w.includes("stay in Vreugde Avenue 6, Worcester West, 850, SOUTH AFRICA,"));
-  const f = (await fillText("4_Financial_Support_Letter", SON_FATHER)).text;
-  assert.ok(f.includes("Financial support for Mr. Arjun Nair"));
-  assert.ok(f.includes("I, Mr. Ravi Nair, father of Mr. Arjun Nair, that I will financially support my son for his studies"));
+test("affidavits, financial support and VFS letter wording", async () => {
+  const s = (await fillText("ZA_T02_Self_Affidavit", DAUGHTER_MOTHER)).text;
+  assert.ok(s.includes("I, Ms Meera Das, daughter of Mrs Sudha Das, residing at Rose Villa, Pattom, Thiruvananthapuram, have applied to Worcester Flying School, Worcester Airfield, South Africa"));
+  const a = (await fillText("ZA_T03_Support_Affidavit", SON_FATHER)).text;
+  assert.ok(a.includes("during his stay at 9, Ninth Road, Vlakfontein, 69-IR, Benoni 1501, South Africa."));
+  assert.ok(a.includes("after successfully completing his course"));
+  const w = (await fillText("ZA_T03_Support_Affidavit", DAUGHTER_MOTHER)).text;
+  assert.ok(w.includes("stay at 6 Vreugde Avenue, Worcester West, 6850, South Africa,"));
+  const f = (await fillText("ZA_T04_Financial_Support_Letter", SON_FATHER)).text;
+  assert.ok(f.includes("FINANCIAL SUPPORT FOR MR ARJUN NAIR"));
+  const v = (await fillText("ZA_T07_VFS_Authorisation_Letter", SON_FATHER)).text;
+  assert.ok(v.includes("I, Mr Arjun Nair, hereby authorise Ms Anu Thomas, holder of Aadhaar number 1234 5678 9012,"));
+  assert.ok(v.includes("Mobile: +91 9000000001") && v.includes("Email: arjun@example.com"));
 });
 
-test("covering letter wording", async () => {
-  const a = (await fillText("5_Covering_Letter", SON_FATHER)).text;
-  assert.ok(a.includes("Date: 23/10/2026"));
-  assert.ok(a.includes("From,\nArjun Nair\nThekkethil House\nKakkanad\nErnakulam\nKerala 682030"));
-  assert.ok(a.includes("My passport number is Z1234567. I have been accepted into the Commercial Pilot license course at Mach1 Aviation Academy located in Springs Airfield."));
-  assert.ok(a.includes("I will be funded by my father for my course"));
-  assert.ok(a.includes("flight school Mach1 Aviation Academy at 9, 9th road, Vlakfontein, No-69-IR, Benoni 1501, South Africa."));
-  assert.ok(a.includes("Mob: +91 9000000001"));
-  const b = (await fillText("5_Covering_Letter", DAUGHTER_MOTHER)).text;
-  assert.ok(b.includes("Date:     /    /2026"));
-  assert.ok(b.includes("I will be funded by my mother for my course"));
-  assert.ok(b.includes("flight school Worcester Flying School at Vreugde Avenue 6, Worcester West, 850, South Africa."));
+test("covering letter: list numbers follow the school and the extra documents", async () => {
+  const a = (await fillText("ZA_T10_Covering_Letter", SON_FATHER)).text;
+  assert.ok(a.includes("My father will fund my course") && a.includes("at 9, Ninth Road, Vlakfontein, 69-IR, Benoni 1501, South Africa."));
+  assert.ok(a.includes("15.  Proof of residence (tax invoice)\n16.  Undertaking letter"));
+  assert.ok(a.includes("23.  One and same affidavit\n"));
+  const numbers = (text) => [...text.matchAll(/^(\d+)\. /gm)].map((m) => Number(m[1]));
+  const upTo = (n) => Array.from({ length: n }, (_, i) => i + 1);
+  assert.deepStrictEqual(numbers(a), upTo(23));
+  const plain = Object.assign({}, DAUGHTER_MOTHER, { osOther: "" });
+  const b = (await fillText("ZA_T10_Covering_Letter", plain)).text;
+  assert.ok(!b.includes("tax invoice") && b.includes("15.  Undertaking letter"));
+  assert.deepStrictEqual(numbers(b), upTo(21));
+  const c = (await fillText("ZA_T10_Covering_Letter", Object.assign({}, plain, { oldPpUndertaking: true }))).text;
+  assert.ok(c.includes("22.  Undertaking for non-submission of old passport\n"));
+});
+
+test("one and same affidavit: student or sponsor", async () => {
+  const a = (await fillText("ZA_T09_One_and_Same_Affidavit", SON_FATHER)).text;
+  assert.ok(a.includes("I, Arjun Nair, son of Ravi Nair, aged 20 years, residing at Thekkethil House"));
+  assert.ok(a.includes("both the names Arjun Nair and Arjun R Nair refer"));
+  // the mother sponsors: the student's father is the other parent
+  const b = (await fillText("ZA_T09_One_and_Same_Affidavit", DAUGHTER_MOTHER)).text;
+  assert.ok(b.includes("I, Meera Das, daughter of Mohan Das, aged 20 years"));
+  const c = (await fillText("ZA_T09_One_and_Same_Affidavit",
+    Object.assign({}, DAUGHTER_MOTHER, { osWho: "sponsor", osOther: "Sudha M", osFather: "Raman Pillai" }))).text;
+  assert.ok(c.includes("I, Sudha Das, daughter of Raman Pillai, aged 52 years"));
+});
+
+test("study checklist answers", () => {
+  const forms = require("../forms.js");
+  const v = F.computeValues(Object.assign({}, SON_FATHER, { sName: "Mishal Sudheer" }));
+  assert.strictEqual(v.initials, "M Sudheer");
+  assert.strictEqual(F.computeValues(Object.assign({}, SON_FATHER, { sInitials: "A Kumar Nair" })).initials, "A Kumar Nair");
+  assert.deepStrictEqual(forms.missing({ file: "ZA_T06_Study_Checklist" }, v), []);
 });
 
 test("other school uses the typed name, town and address", async () => {
   const other = Object.assign({}, SON_FATHER, { school: "other", oSchool: "Skyhawk Aviation",
     oTown: "Grand Central", oAddress: "12 Runway Rd, Midrand 1685" });
-  for (const file of FILES) {
+  for (const file of WITH_SCHOOL) {
     const { text, missing } = await fillText(file, other);
     assert.deepStrictEqual(missing, [], file);
-    assert.ok(text.includes("Skyhawk Aviation") && !text.includes("Mach1"), file);
+    assert.ok(text.includes("Skyhawk Aviation") && text.includes("Grand Central Airfield") && !text.includes("Mach1"), file);
   }
-  const s = (await fillText("2_Self_Affidavit", other)).text;
-  assert.ok(s.includes("Skyhawk Aviation, Grand Central Airfield"));
-  const c = (await fillText("5_Covering_Letter", other)).text;
-  assert.ok(c.includes("flight school Skyhawk Aviation at 12 Runway Rd, Midrand 1685, South Africa."));
-  const { missing } = await fillText("3_Affidavit_of_Support", Object.assign({}, other, { oTown: "", oAddress: "" }));
+  const c = (await fillText("ZA_T10_Covering_Letter", other)).text;
+  assert.ok(c.includes("my flying school, Skyhawk Aviation, at 12 Runway Rd, Midrand 1685, South Africa."));
+  const { missing } = await fillText("ZA_T03_Support_Affidavit", Object.assign({}, other, { oTown: "", oAddress: "" }));
   assert.deepStrictEqual(missing.sort(), ["School town", "Student's address in SA"]);
 });
 
 test("missing fields are reported", async () => {
-  const { missing } = await fillText("2_Self_Affidavit", Object.assign({}, SON_FATHER, { passport: "", sEmail: "" }));
-  assert.deepStrictEqual(missing.sort(), ["Email", "Passport no."]);
+  const { missing } = await fillText("ZA_T07_VFS_Authorisation_Letter", Object.assign({}, SON_FATHER, { passport: "", sEmail: "" }));
+  assert.deepStrictEqual(missing.sort(), ["Passport no.", "Student email"]);
 });
 
 function bundle(file) {
@@ -150,10 +164,11 @@ function bundle(file) {
 
 test("templates.js and templates-ph.js match templates/", () => {
   const za = bundle("templates.js"), ph = bundle("templates-ph.js");
-  assert.strictEqual(za.length, 5);
+  assert.strictEqual(za.length, 8);
   assert.strictEqual(ph.length, 10);
   for (const t of za) {
-    assert.strictEqual(t.data, fs.readFileSync(path.join(ROOT, "templates", t.file + ".docx")).toString("base64"));
+    if (t.pages) { assert.strictEqual(t.pages.length, 4); continue; }
+    assert.strictEqual(t.data, fs.readFileSync(path.join(ROOT, "templates", "za", t.file + ".docx")).toString("base64"));
   }
   for (const t of ph) {
     if (t.pages) { assert.ok(t.pages.length && t.pages[0].svg.startsWith("<svg"), t.file); continue; }

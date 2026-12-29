@@ -63,7 +63,14 @@
     // Date and Place are written by hand.
   ];
 
-  const FIELDS = { T02_Visa_Application_Form: VISA, T05_Registration_Form: REGISTRATION };
+  // South Africa study checklist: ticks and N/A are printed; signature and date are left for the student.
+  const CHECKLIST = [
+    { page: 2, x: 50, y: 652, k: "sName", w: 230, raw: true, need: "Student name" },
+    { page: 3, x: 306, y: 732, k: "initials", w: 210, raw: true, need: "Student name", show: "Initials & surname" },
+    { page: 3, x: 306, y: 752, k: "passport", w: 210, need: "Passport no." },
+  ];
+
+  const FIELDS = { ZA_T06_Study_Checklist: CHECKLIST, T02_Visa_Application_Form: VISA, T05_Registration_Form: REGISTRATION };
 
   // Up to three lines for the registration form's address, filled in order.
   function addressRows(text, max) {
